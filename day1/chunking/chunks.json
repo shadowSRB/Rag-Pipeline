@@ -1,0 +1,612 @@
+[
+    {
+        "chunk_id": "CHUNK_0001",
+        "content": "Explain different Loss Functions used in Deep Neural Networks: Mean Squared Error (MSE), Binary Cross-Entropy and Categorical Cross-Entropy with mathematical equations and suitable examples.\n\n## 1. Introduction\n\nA Loss Function is a mathematical function that measures the difference between the actual output and predicted output of a neural network. It helps the network improve its performance by minimizing errors during training.\n\n## 2. Mean Squared Error (MSE)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 0,
+            "content_hash": "3bfa38f63990f2a2b791227325da085244dca30b95b2686be83872f5108d51cb"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0002",
+        "content": "## 2. Mean Squared Error (MSE)\n\nDefinition: MSE calculates the average squared difference between actual and predicted values. It is mainly used for regression problems.\n\n## Mathematical Equation:\n\nWhere:\n\n- Yi = Actual value\n- Îi = Predicted value\n- n = Number of samples.\n\nExample: Predicting house prices. If actual price is ₹10 lakh and predicted price is 8 lakh:\n\n<!-- formula-not-decoded -->\n\nApplication: House price prediction, temperature forecasting and regression.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 1,
+            "content_hash": "0315dce32dfd432b78ec2b38524f0946bcf45d121288cae4dcba29813b8afe49"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0003",
+        "content": "Application: House price prediction, temperature forecasting and regression.\n\n## 3. Binary Cross-Entropy (BCE)\n\nDefinition: Binary Cross-Entropy measures the error between actual and predicted probabilities for binary classification problems (0 or 1).\n\n<!-- formula-not-decoded -->\n\n]\n\nApplication: Spam detection, disease classification and fraud detection.\n\n## 4. Categorical Cross-Entropy (CCE)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 2,
+            "content_hash": "259d40d46f4db39edfd295da399ba4402a2348ed29c428723feb7c220937eeaf"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0004",
+        "content": "## 4. Categorical Cross-Entropy (CCE)\n\nDefinition: Categorical Cross-Entropy measures the error between actual and predicted probability distributions for multi-class classification problems.\n\nMathematical Equation:\n\n<!-- image -->\n\nExample: Handwritten digit recognition:\n\nActual digit = 2\n\nPredicted probabilities:\n\n## Mathematical Equation:\n\n<!-- formula-not-decoded -->\n\nWhere:\n\n- y = Actual class (0 or 1)\n- p = Predicted probability.\n- Actual output = 1 (Spam)\n- Predicted probability = 0.9",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 3,
+            "content_hash": "5d26af2234ab57daa1c3a932f2d91659d2769fdcb81e9596e4b89050016ee483"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0005",
+        "content": "Example: Email spam detection:\n\n<!-- formula-not-decoded -->\n\n- Digit 0 = 0.1\n- Digit 1 = 0.2\n- Digit 2 = 0.7\n\n<!-- image -->\n\nApplication: Image classification, digit recognition and object classification.\n\n## 5. Difference Between Loss Functions",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 4,
+            "content_hash": "7294134aa1f92d5ad71522b3f5b4f13992bc87b2823066b8fb559bffb55d7a2f"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0006",
+        "content": "| Parameter   | MSE                     | Binary Cross-Entropy    | Categorical Cross-Entropy      |\n|-------------|-------------------------|-------------------------|--------------------------------|\n| Purpose     | Regression              | Binary classification   | Multi-class classification     |\n| Output      | Continuous value 0 or 1 | Continuous value 0 or 1 | Multiple classes               |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 5,
+            "content_hash": "5832c9f5aa1333391f5465570d909d33acc66f3cc0099edabf14e6759bed28f1"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0007",
+        "content": "| Measures    | Squared error           | Probability error       | Probability distribution error |\n| Example     | House prices            | Spam detection          | Digit recognition              |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 6,
+            "content_hash": "552c05098136776419bb1c7d5db4ba764936cad05419ab26d1abc17daba3834c"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0008",
+        "content": "Explain the concept of Empirical Risk Minimization (ERM). Discuss different Optimization Techniques used for training Deep Neural Networks.\n\n## 1. Empirical Risk Minimization (ERM)\n\nDefinition: Empirical Risk Minimization (ERM) is a learning principle that trains a model by minimizing the average error (loss) on the training dataset.\n\n<!-- image -->\n\n## Working:",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 7,
+            "content_hash": "98a09291e9678ce0fa5ae28cf38e125f53247f2659006a1374e8a922f4adde66"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0009",
+        "content": "<!-- image -->\n\n## Working:\n\n1. Collect the training dataset.\n2. Pass input data through the neural network.\n3. Calculate prediction error using a loss function.\n4. Minimize average training error using optimization techniques.\n5. Update weights and biases to improve performance.\n\n## 2. Optimization Techniques\n\nOptimization techniques are methods used to minimize loss and improve neural network performance.\n\n## 1. Batch Gradient Descent (BGD)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 8,
+            "content_hash": "59f092371dd258b3c751c15f8026cfdf1f5d033409fec3e283ab15b9608d1f76"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0010",
+        "content": "## 1. Batch Gradient Descent (BGD)\n\n- Uses the entire training dataset to calculate gradients.\n- Updates weights after processing all training samples.\n- Provides stable updates but is slow for large datasets.\n\n## 2. Stochastic Gradient Descent (SGD)\n\n- Updates weights using one training sample at a time.\n- Faster updates but may produce fluctuations.\n\n## 3. Mini-Batch Gradient Descent",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 9,
+            "content_hash": "0db37a0c4790364eeada4d2bfee5714abe75b6a212998f4bb91dede2622937eb"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0011",
+        "content": "## 3. Mini-Batch Gradient Descent\n\n- Divides the dataset into small batches.\n- Updates weights after processing each batch.\n- Provides a balance between speed and stability.\n\n## 4. Momentum Optimization\n\n- Uses previous gradients to improve current updates.\n- Reduces fluctuations and speeds up convergence.\n\n## 5. Adam Optimizer\n\n- Combines Momentum and adaptive learning rates.\n- Provides efficient and faster training.\n- Commonly used in Deep Learning.\n\n<!-- image -->",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 10,
+            "content_hash": "490b5c6001af7c44e9baa7f33b9b34c9ba0745ef4c7fe6e0b85184418bd52b19"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0012",
+        "content": "<!-- image -->\n\n## 4. Difference Between Optimization Techniques\n\n| Technique     | Main Feature            |\n|---------------|-------------------------|\n| Batch GD      | Uses entire dataset     |\n| SGD           | Uses one sample         |\n| Mini-Batch GD | Uses small batches      |\n| Momentum      | Uses previous gradients |\n| Adam          | Adaptive learning rate  |\n\n## 5. Real-Life Example",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 11,
+            "content_hash": "601f432b960fab5b2f5fdfafc314fc90522faafe4b052a1e36a5b3d4e6c83fa8"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0013",
+        "content": "## 5. Real-Life Example\n\nIn house price prediction, a neural network predicts house prices and calculates the difference between actual and predicted prices. ERM minimizes the average training error, while Adam updates weights to improve future predictions.\n\nExplain Batch Gradient Descent, Stochastic Gradient Descent (SGD) and Mini-Batch Gradient Descent with mathematical representation. Differentiate between them.\n\n## 1. Introduction",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 12,
+            "content_hash": "c3059afebe259c95ff3ef148a51cb859acde15efef1abaa3c2932c4bfc8f9dd3"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0014",
+        "content": "## 1. Introduction\n\nGradient Descent is an optimization algorithm used to minimize the loss function of a neural network by updating weights and biases to reduce prediction errors.\n\n## 2. Types of Gradient Descent\n\n## 1. Batch Gradient Descent (BGD)\n\n- Uses the entire training dataset to calculate the gradient.\n- Updates weights after processing all training samples.\n- Provides stable updates but is slow for large datasets.\n\n## Mathematical Equation:\n\n<!-- formula-not-decoded -->",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 13,
+            "content_hash": "d2edf89af0d9b37359db0c872461805cb34b9239d342305fcafa37f11eaa52c7"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0015",
+        "content": "## Mathematical Equation:\n\n<!-- formula-not-decoded -->\n\n## 2. Stochastic Gradient Descent (SGD)\n\n- Uses only one training sample to calculate the gradient.\n- Updates weights after every sample.\n- Faster updates but produces fluctuations in training.\n\n## Mathematical Equation:\n\n<!-- formula-not-decoded -->\n\n## 3. Mini-Batch Gradient Descent\n\n- Divides the dataset into small batches.\n- Calculates gradients using a group of samples.\n- Provides a balance between speed and stability.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 14,
+            "content_hash": "474cc2c8f94b38898e1ca79486f850fabdec39ae8b51fa1e23b6fd890c69540c"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0016",
+        "content": "## Mathematical Equation:\n\n<!-- formula-not-decoded -->\n\n## Where:\n\n- w = Model weights\n- η = Learning rate\n- N = Total training samples\n- B = Batch size\n- ∇L = Gradient of loss.\n\n## 3. Difference Between Gradient Descent Techniques",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 15,
+            "content_hash": "1c288689dc994cca920d070a0a70fd0012e11b4fc190f7f7c2090860ce46db64"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0017",
+        "content": "| Parameter     | Batch GD           | SGD          | Mini-Batch GD         |\n|---------------|--------------------|--------------|-----------------------|\n| Data used     | Entire dataset     | One sample   | Small batch           |\n| Speed         | Slow               | Fast updates | Moderate/Fast         |\n| Stability     | High               | Low          | Balanced              |\n| Memory usage  | High               | Low          | Moderate              |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 16,
+            "content_hash": "dd656442dac72d8d59f74e7dff5b042768dd13b2b56aac9d3c8b00227be66fce"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0018",
+        "content": "| Memory usage  | High               | Low          | Moderate              |\n| Weight update | Once per epoch     | Every sample | Every batch           |\n| Accuracy      | Stable convergence | Fluctuating  | Efficient convergence |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 17,
+            "content_hash": "d7e878ec7af781d6979acbca06ac396608898f6f1d9000156cb7b4036bc3086b"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0019",
+        "content": "## 4. Real-Life Example\n\nSuppose we have 1,000 student records to train a neural network:\n\n- Batch GD: Processes all 1,000 records before updating weights.\n- SGD: Processes one record and updates weights immediately.\n- Mini-Batch GD: Processes 100 records at a time and updates weights.\n\nWhat are Vanishing and Exploding Gradients? Explain their causes, effects, graphical representation and mitigation strategies.\n\n## 1. Introduction",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 18,
+            "content_hash": "3be165e3b0dbebbe874243cbed646fb5e6bfaa53ecbc5bf8a73164da52fc5fd6"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0020",
+        "content": "## 1. Introduction\n\nVanishing and Exploding Gradients are common problems in Deep Neural Networks that occur during backpropagation and affect the learning process.\n\n## 2. Vanishing Gradient\n\nDefinition: Vanishing Gradient occurs when gradients become extremely small during backpropagation, making the earlier layers learn very slowly or stop learning.\n\n## Causes:\n\n- Use of Sigmoid and Tanh activation functions.\n- Very deep neural networks.\n- Repeated multiplication of small gradients.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 19,
+            "content_hash": "58b69729119236bed88858a1b82c2e7c6d474134a02936a144264b48a4482d57"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0021",
+        "content": "## Effects:\n\n- Slow training.\n- Earlier layers learn poorly.\n- Network performance decreases.\n\n## 3. Exploding Gradient\n\nDefinition: Exploding Gradient occurs when gradients become extremely large during backpropagation, causing unstable weight updates.\n\n## Causes:\n\n- Very large weights.\n- Deep neural networks.\n- Repeated multiplication of large gradients.\n\n## Effects:\n\n- Unstable training.\n- Large weight updates.\n- Loss may become extremely large or NaN.\n\n## 4. Graphical Representation",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 20,
+            "content_hash": "f2d82041b81cfb4896b8796ab4cfabcfb79ddd9b055904aada7abe610f1c1680"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0022",
+        "content": "## 4. Graphical Representation\n\n[Vanishing/Exploding Gradients Problem | by Kushan Sharma | Medium medium.com](https://images.openai.com/static-rsc-4/PV1RH6qzK5mx4yDNWbeBRiR8iC0ZrkqygpZzekjf_yvKB6gXR2648gd4ANbxgPf1Rc9kLlkN6OpWt7Ab-v63WDW9GJyueYUiMs_kwRqQNDIRo6y84sN2ZtpruZX4j8uqhLALr5ACyMq6SmJ7NUhF0LBKPlVoBq47mvFxiFKGdO8?purpose=inline)\n\n## 5. Mitigation Strategies",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 21,
+            "content_hash": "8ed2cc2c282311a0157c248648464e94cf2c6ea2adddea98eca531b89629d6c9"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0023",
+        "content": "| Vanishing Gradient                | Exploding Gradient                     |\n|-----------------------------------|----------------------------------------|\n| Use ReLU activation.              | Use Gradient Clipping.                 |\n| Use proper weight initialization. | Use proper weight initialization.      |\n| Use Batch Normalization.          | Reduce learning rate.                  |\n| Use LSTM or GRU networks.         | Use suitable network architecture.     |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 22,
+            "content_hash": "4f2f5045c425135aa94e27ce9e699e1567ccfabfc7afaa08346bb751901cd1e8"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0024",
+        "content": "| Use LSTM or GRU networks.         | Use suitable network architecture.     |\n| Use residual connections.         | Use gradient normalization techniques. |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 23,
+            "content_hash": "5d22f4a313bf0a2ff388a5c5d4d4b8db3bae1287ba4264e5c02cf8807a2daa30"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0025",
+        "content": "## 6. Real-Life Example\n\nIn handwritten digit recognition, a very deep neural network may fail to learn important image features because gradients become too small. If gradients become too large, weight updates become unstable and predictions may become inaccurate.\n\nExplain Weight Initialization Techniques: Xavier (Glorot) Initialization and He (Kaiming) Initialization with mathematical equations and suitable applications.\n\n## 1. Introduction",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 24,
+            "content_hash": "a69060a6dc05b0d2bf8fac2bba2fd7dc93860e209f0ba39a921fcef32d4f67d1"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0026",
+        "content": "## 1. Introduction\n\nWeight Initialization is the process of assigning initial values to the weights of a neural network before training. Proper initialization helps faster learning and prevents vanishing and exploding gradients.\n\n## 2. Xavier (Glorot) Initialization\n\nDefinition: Xavier Initialization is a technique used to initialize neural network weights so that the variance of activations remains approximately constant across layers.\n\nMathematical Equation:\n\nFor uniform distribution:",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 25,
+            "content_hash": "e3b096ae6f59d2aeb54c9dc3e251474635dd50f310ab26b246ee6a96529147cf"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0027",
+        "content": "Mathematical Equation:\n\nFor uniform distribution:\n\n## For uniform distribution:\n\n<!-- formula-not-decoded -->\n\n## Where:\n\n- nin = Number of input neurons.\n- nout = Number of output neurons.\n\n## Advantages:\n\n- Reduces vanishing and exploding gradients.\n- Maintains stable signal flow.\n- Improves training speed.\n\n## Applications:\n\n- Sigmoid activation networks.\n- Tanh activation networks.\n- Traditional neural networks.\n\n## 3. He (Kaiming) Initialization",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 26,
+            "content_hash": "762526241e5d0cec25550702575acb84233b3cb77c45145ee397ffa3c0766f7b"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0028",
+        "content": "## 3. He (Kaiming) Initialization\n\nDefinition: He Initialization is a weight initialization technique designed mainly for networks using ReLU activation functions. It maintains proper variance during forward and backward propagation.\n\n## Mathematical Equation:\n\n·\n\n<!-- image -->\n\n## Advantages:\n\n- Works effectively with ReLU.\n- Helps prevent vanishing gradients.\n- Improves deep network training.\n\n## Applications:\n\n.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 27,
+            "content_hash": "888f096eb54da65eb8de9a34de17d9c10f20eff5561c5c64f749d61b1f249074"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0029",
+        "content": "## Applications:\n\n.\n\n- Convolutional Neural Networks (CNN).\n- Deep Neural Networks.\n- Image recognition systems.\n\n## 4. Difference Between Xavier and He Initialization\n\n<!-- image -->\n\n## 5. Real-Life Example\n\nIn an image recognition system, He Initialization is commonly used in CNN layers with ReLU activation to initialize weights properly and improve training performance.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 28,
+            "content_hash": "5197edef16f3f5715bcf7589bb4c01452cf0eb4eedce3459fc4e22745629b0d3"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0030",
+        "content": "Explain Generalization Challenges in Deep Neural Networks. Differentiate between Overfitting and Underfitting. Discuss Model Capacity and Early Stopping criteria.\n\n## 1. Generalization in Deep Learning\n\nGeneralization is the ability of a neural network to perform well on new, unseen data instead of only memorizing training data.\n\nGeneralization Challenges:",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 29,
+            "content_hash": "5deb040fa3cdd92a1df1b88c1dbcdcd90516fe9260129573a1b677fa6279dc56"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0031",
+        "content": "Generalization Challenges:\n\n1. Insufficient or poor-quality training data.\n2. Overfitting due to excessive model complexity.\n3. Underfitting due to insufficient model capacity.\n4. Noisy or irrelevant input features.\n5. Difference between training and testing data.\n\n## 2. Overfitting\n\nDefinition: Overfitting occurs when a model learns training data too well, including noise, but performs poorly on new data.\n\n## Causes:\n\n- Very complex model.\n- Small training dataset.\n- Excessive training.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 30,
+            "content_hash": "bcfd8381c72230df95c717a29112f66e9654a7984238c101bc3aead89bc72767"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0032",
+        "content": "## Causes:\n\n- Very complex model.\n- Small training dataset.\n- Excessive training.\n\nSolutions: Dropout, regularization, data augmentation and early stopping.\n\n## 3. Underfitting\n\nDefinition: Underfitting occurs when a model is too simple to learn the important patterns in the training data.\n\n## Causes:\n\n- Simple model architecture.\n- Insufficient training.\n- Poor feature selection.\n\nSolutions: Increase model complexity, train longer and improve input features.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 31,
+            "content_hash": "c2d17381f81762d75f201fd4ba52177da386f610bfc76e0fcb6a9eb72f4c57b1"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0033",
+        "content": "Solutions: Increase model complexity, train longer and improve input features.\n\n## 4. Difference Between Overfitting and Underfitting",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 32,
+            "content_hash": "c49972af29275c1b944464d2b41e6fb5009e702a8bac5a17dc7e2515f918f6fe"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0034",
+        "content": "| Parameter         | Overfitting                            | Underfitting        |\n|-------------------|----------------------------------------|---------------------|\n| Training accuracy | High                                   | Low                 |\n| Testing accuracy  | Low                                    | Low                 |\n| Model             | Too complex                            | Too simple          |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 33,
+            "content_hash": "811e611ca407b45b0cd5533968436f6b3cc77c4d9317d63b8d65cac606438e6e"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0035",
+        "content": "| Model             | Too complex                            | Too simple          |\n| Error             | Low training error                     | High training error |\n| Solution          | Regularization, dropout Increase model | capacity            |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 34,
+            "content_hash": "799d3fcffeba0765affb061c6413b5f6a5c763d4c0fdb0008819d56dc365ecf1"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0036",
+        "content": "## 5. Model Capacity\n\nDefinition: Model Capacity refers to the ability of a neural network to learn complex patterns and relationships from data.\n\n- Low capacity: Model cannot learn complex patterns (Underfitting).\n- High capacity: Model can learn complex patterns but may memorize training data (Overfitting).\n- Suitable capacity: Model performs well on both training and testing data.\n\n## 6. Early Stopping Criteria",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 35,
+            "content_hash": "3432ae335bf891e02c6cfd781f55b9e8ddd6a5e07482c27b5391e1e5415a3c86"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0037",
+        "content": "## 6. Early Stopping Criteria\n\nDefinition: Early Stopping is a regularization technique that stops neural network training when validation performance stops improving.\n\n## Working:\n\n1. Train the model using training data.\n2. Calculate validation loss after each epoch.\n3. Monitor validation loss.\n4. Stop training when validation loss stops improving for a specified number of epochs (patience).\n5. Restore the best model weights.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 36,
+            "content_hash": "ceb2077d9c5eb81732627c48da36f37d1985f9787a50d4a1ab091d4318ad0b34"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0038",
+        "content": "[Generalization | ML System Design in a Hurry](https://images.openai.com/static-rsc-4/MFWfmntqbmEOEk2TI7Qe-aA2l3lYU3_50P7170WyTQ7XHtIG5EpQReuNXta1gsHrCtXbHOA41GiGoK7gPWFW59B8WpCHUpOk3MqfkKXontbEs3le1qv5zRKRsrBRUgWbxX0vpFt2ikWrhY2eVPlCOvYjXyt3uh3lZ447Q_FKd8k?purpose=inline)\n\n[hellointerview.com](https://www.hellointerview.com/learn/ml-system-design/core-concepts/generalization?utm_source=chatgpt.com)\n\n## 7. Real-Life Example",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 37,
+            "content_hash": "345f69c676f7835404bfe0019eca148890d74ad5a748a9ca4f3a5b8afaa29e5b"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0039",
+        "content": "## 7. Real-Life Example\n\nIn student result prediction, an overfitted model memorizes previous students' records, while an underfitted model fails to identify important patterns. A properly trained model predicts results accurately for new students.\n\nWhat is Data Augmentation? Explain its importance in preventing overfitting. Discuss techniques for increasing dataset variance synthetically.\n\n## 1. Definition",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 38,
+            "content_hash": "4ca31223db9cede141a93f95b3d28370ff5b81e224c6de978b38005355104db9"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0040",
+        "content": "## 1. Definition\n\nData Augmentation is a technique used in Deep Learning to artificially increase the size and diversity of a training dataset by creating modified versions of existing data.\n\n## 2. Importance in Preventing Overfitting\n\n1. Increases the size of the training dataset.\n2. Reduces overfitting by providing more data variations.\n3. Improves model generalization on unseen data.\n4. Helps the model learn different patterns.\n5. Improves robustness and prediction accuracy.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 39,
+            "content_hash": "178ddc87fb505aa6c827c2323a1735decdc3649eb7f6b79a205fccee62469722"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0041",
+        "content": "## 3. Techniques of Data Augmentation\n\n1. Rotation: Rotates images at different angles.\n2. Flipping: Creates horizontal or vertical mirror images.\n3. Cropping: Removes some parts of an image to create variations.\n4. Scaling and Zooming: Changes image size to generate new samples.\n5. Translation: Shifts images horizontally or vertically.\n6. Noise Addition: Adds random noise to images or data.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 40,
+            "content_hash": "c837e46acc5bec347ecb699522d572c1df0946cae2ca2e25f03759ee904cfebd"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0042",
+        "content": "[Data Augmentation Decoded: Transform Images Without Losing Labels | by Aditya Rathore | Medium medium.com](https://images.openai.com/static-rsc-4/xNdI2nETzxNCpFZLf95b7nqCDc5AQDU5vWp5Kh3fpX0cyx_RKr7aOh9J5DxWoKooxUJtVeqhZ2TO6wjxvW3NlXR36H9aOCczPtI6FWYw5vXA8e4SHfAo89SLVrV77I6q-c8fi3Re2C6DtvV-Djz69j22_W00F_gIZFLUydZznF8?purpose=inline)\n\n## 4. Real-Life Example",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 41,
+            "content_hash": "238a2aee42485a86c5fc8b0d778e91768345e2da7f2324ed2b239b02a847302e"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0043",
+        "content": "## 4. Real-Life Example\n\nIn handwritten digit recognition, a digit 5 can be rotated, shifted or zoomed to generate multiple training images. This helps the model recognize digit 5 even when it is written differently.\n\nExplain Regularization Techniques in Deep Learning: Dropout and L1/L2 Penalties with mathematical representation and suitable examples.\n\n## 1. Introduction",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 42,
+            "content_hash": "78b2ae2c38b495ba8f16f976a0cf0740112908dbd71d10a712d06a3957d755bb"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0044",
+        "content": "## 1. Introduction\n\nRegularization is a technique used in Deep Learning to prevent overfitting by reducing model complexity and improving performance on unseen data.\n\n## 2. Dropout\n\nDefinition: Dropout is a regularization technique that randomly disables some neurons during training to prevent the network from depending too much on particular neurons.\n\n## Working:",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 43,
+            "content_hash": "8a23d2b17a729dfde97113a63ca47662a164cacddf5926e45de140bf335301ab"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0045",
+        "content": "## Working:\n\n1. Randomly select neurons.\n2. Disable selected neurons during training.\n3. Train the network using remaining neurons.\n4. Repeat for different training iterations.\n\n<!-- image -->\n\nExample: In a network with 100 neurons, a dropout rate of 0.2 disables approximately 20 neurons during each training step.\n\nApplication: Image recognition and deep neural networks.\n\n## 3. L1 Regularization (Lasso)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 44,
+            "content_hash": "5be7cac47309aa879183755fe9d3a70398a4694456a2d2a2796ee104ab93bc5b"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0046",
+        "content": "Application: Image recognition and deep neural networks.\n\n## 3. L1 Regularization (Lasso)\n\nDefinition: L1 Regularization adds the absolute values of weights to the loss function to reduce unnecessary weights and encourage sparsity.\n\n## Mathematical Equation:\n\n<!-- image -->\n\n## Advantages:\n\n- Produces sparse models.\n- Can make some weights exactly zero.\n- Helps in feature selection.\n\nExample: Removing less important features in a house price prediction model.\n\n## 4. L2 Regularization (Ridge)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 45,
+            "content_hash": "95e968e918a63bc25825aca3e3270ee5980ba9af2789c8fc4a972859d6a3b5c7"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0047",
+        "content": "## 4. L2 Regularization (Ridge)\n\nDefinition: L2 Regularization adds the squared values of weights to the loss function to prevent weights from becoming too large.\n\nMathematical Equation:\n\n<!-- image -->\n\n## Advantages:\n\n- Reduces large weight values.\n- Improves model stability.\n- Helps prevent overfitting.\n\nExample: Controlling the influence of input features in a student performance prediction model.\n\n## 5. Difference Between Dropout, L1 and L2",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 46,
+            "content_hash": "2c1d8997619633242a64f6cc5cc7209314d90de606216b787ff21dd271bc0aa0"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0048",
+        "content": "| Parameter                                                    | Dropout                                                      | L1                                                           | L2                             |\n|--------------------------------------------------------------|--------------------------------------------------------------|--------------------------------------------------------------|--------------------------------|",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 47,
+            "content_hash": "14b08fdfa919f3d15a1c32be456def5a9ee5fe07256209b54f21be9e3632ea8c"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0049",
+        "content": "| Technique                                                    | Disables neurons                                             | Penalizes absolute weights                                   | Penalizes squared weights      |\n| Main purpose Prevent dependency on neurons Feature selection | Main purpose Prevent dependency on neurons Feature selection | Main purpose Prevent dependency on neurons Feature selection | Controls large weights         |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 48,
+            "content_hash": "2f0aba4a481a0e777dcefd2a2471111a5843cf2788a76378d14e7ae69962e0a0"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0050",
+        "content": "| Effect                                                       | Random neuron removal                                        | Sparse weights                                               | Small weights                  |\n| Application                                                  | Deep networks                                                | Feature selection                                            | Regression and neural networks |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 49,
+            "content_hash": "9d31481a531fe9efe8c1012d012673aec2e5966c1df1afea31bde4ee7ed8c290"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0051",
+        "content": "## Explain Batch Normalization in detail. Discuss Internal Covariate Shift, mathematical formulation, Scale and Shift Parameters and its advantages.\n\n## 1. Definition\n\nBatch Normalization (BN) is a technique used in Deep Neural Networks to normalize the inputs of each layer during training. It helps improve training speed and stability.\n\n## 2. Internal Covariate Shift",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 50,
+            "content_hash": "85db78499af4b1962928604162689fdeafd311a1ce8c67f25dcd23e7d9457aad"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0052",
+        "content": "## 2. Internal Covariate Shift\n\nInternal Covariate Shift refers to changes in the distribution of inputs to hidden layers during training as the parameters of previous layers are updated.\n\n## Problems:\n\n- Training becomes slower.\n- Learning becomes unstable.\n- Requires careful weight initialization.\n\nBatch Normalization helps stabilize the distribution of layer inputs during training.\n\n## 3. Mathematical Formulation\n\nBatch Normalization works in four steps:\n\nStep 1: Calculate Mean",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 51,
+            "content_hash": "67c88f45b5a9bf28faa9bfb64d276f2849ace2df6b88c7e5a35a77265787865d"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0053",
+        "content": "## 3. Mathematical Formulation\n\nBatch Normalization works in four steps:\n\nStep 1: Calculate Mean\n\n<!-- image -->\n\n<!-- image -->\n\nBoth are learnable parameters updated during training.\n\n## 5. Advantages of Batch Normalization\n\n1. Speeds up neural network training.\n2. Improves training stability.\n3. Helps reduce sensitivity to weight initialization.\n4. Allows higher learning rates in many cases.\n5. Provides a mild regularization effect.\n\n## 6. Real-Life Example",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 52,
+            "content_hash": "182dce75cbb34dd031dfb2ad698399afc11bf322441cbe40bbe04996ad6e8274"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0054",
+        "content": "## 6. Real-Life Example\n\nIn image recognition, different batches of images may have different brightness and contrast. Batch Normalization helps maintain more stable activations inside the neural network, making training more efficient.\n\nExplain Layer Normalization and Batch Normalization. Differentiate between them with respect to working, mathematical formulation, advantages and applications.\n\n## 1. Batch Normalization (BN)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 53,
+            "content_hash": "daef2fcc3f9eb4e85886cf2d0660dec3328dd735476bd77b2660c12b673ea1dc"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0055",
+        "content": "## 1. Batch Normalization (BN)\n\nDefinition: Batch Normalization is a technique that normalizes input values of a neural network layer using the mean and variance calculated across a mini-batch of training samples.\n\n<!-- image -->\n\n## Advantages:\n\n1. Speeds up network training.\n2. Improves training stability.\n3. Allows higher learning rates in many cases.\n4. Provides a mild regularization effect.\n\nApplications: CNNs, image classification and computer vision.\n\n## 2. Layer Normalization (LN)",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 54,
+            "content_hash": "3e70f4082907ab7c12bc1c473488e26fc174d2e6de899bcda90779a4548a79d2"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0056",
+        "content": "Applications: CNNs, image classification and computer vision.\n\n## 2. Layer Normalization (LN)\n\nDefinition: Layer Normalization is a technique that normalizes the activations of all neurons within a single layer for each individual training sample.\n\n<!-- image -->\n\n## Advantages:\n\n1. Independent of batch size.\n2. Works well with small batches.\n3. Provides stable training.\n4. Suitable for sequential data.\n\nApplications: Transformers, Natural Language Processing (NLP) and RNNs.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 55,
+            "content_hash": "0fe1039d5c5e54b2ba391ca3ec754adea96cbc06c3a47984d318b180a9435605"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0057",
+        "content": "Applications: Transformers, Natural Language Processing (NLP) and RNNs.\n\n## 3. Difference Between Batch Normalization and Layer Normalization",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 56,
+            "content_hash": "49ba75d13de41211873292aef336876a7eb7cc4b484cc34f39dce24a07f594c5"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0058",
+        "content": "| Parameter         | Batch Normalization                  | Layer Normalization                     |\n|-------------------|--------------------------------------|-----------------------------------------|\n| Normalization     | Across batch samples                 | Across features of one sample           |\n| Mean and variance | Batch-wise                           | Layer-wise                              |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 57,
+            "content_hash": "8c1ffbab1ba93e31cbc442f5158231003f1e3cd9d7940f784f77e9639a63c548"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0059",
+        "content": "| Batch size        | Depends on batch statistics          | Independent of batch size               |\n| Working           | Normalizes each feature across batch | Normalizes all features within a sample |\n| Training          | Uses batch statistics                | Uses sample statistics                  |\n| Advantages        | Faster training in many cases        | Stable with small batches               |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 58,
+            "content_hash": "87fd0ba2898525bb86b239ce858d34d12c9003e0b0dee2d8c507e0bfc9945d46"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0060",
+        "content": "| Applications      | CNN, image recognition               | Transformers, NLP, RNN                  |",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 59,
+            "content_hash": "dcb942865f38610a64a8cf9c8a382e393bad50eeb3eab5922212c65bb5667fde"
+        }
+    },
+    {
+        "chunk_id": "CHUNK_0061",
+        "content": "## 4. Real-Life Example\n\n- Batch Normalization: In image recognition, it normalizes features across a batch of images.\n- Layer Normalization: In language translation, it normalizes features within each individual sentence representation.",
+        "metadata": {
+            "source": "Deep_Learning_Notes.pdf",
+            "content_type": "text",
+            "chunk_index": 60,
+            "content_hash": "5f987542daf0ea4b46eed6c012a92c3454809d0d2d7732130b7b626da306d590"
+        }
+    }
+]

@@ -1,0 +1,21 @@
+.env
+venv/
+__pycache__/
+*.pyc
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+.env.*
+
+# Qdrant local database
+day1/vector_database/qdrant_data/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
