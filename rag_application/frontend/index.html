@@ -1,0 +1,401 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="description"
+        content="Knowly - Your intelligent multimodal document assistant."
+    >
+
+    <meta name="theme-color" content="#f7f9fc">
+
+    <title>Knowly | AI Document Assistant</title>
+
+    <link rel="stylesheet" href="style.css?v=4">
+
+    <script src="./app.js?v=5" defer></script>
+</head>
+
+<body>
+
+    <!-- =========================================
+         HEADER
+    ========================================== -->
+
+    <header class="app-header">
+
+        <div class="header-left">
+
+            <a href="#" class="brand" aria-label="Knowly home">
+
+                <div class="brand-icon">K</div>
+
+                <div class="brand-info">
+                    <h1>Knowly</h1>
+                    <span>AI Document Intelligence</span>
+                </div>
+
+            </a>
+
+        </div>
+
+        <div class="header-right">
+
+            <div class="connection-indicator">
+
+                <span class="status-dot"></span>
+
+                <span id="connectionStatus" aria-live="polite">
+                    Connecting...
+                </span>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- =========================================
+         MAIN APPLICATION
+    ========================================== -->
+
+    <main class="app-container">
+
+        <!-- =====================================
+             APPLICATION WORKSPACE
+        ====================================== -->
+
+        <section class="workspace">
+
+            <!-- =================================
+                 LEFT SIDEBAR
+            ================================== -->
+
+            <aside class="sidebar">
+
+                <!-- DOCUMENT UPLOAD PANEL -->
+
+                <section class="panel upload-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+
+                            <h3>Upload Documents</h3>
+
+                            <p>
+                                Add files to your knowledge base.
+                            </p>
+
+                        </div>
+
+                        <span class="panel-icon" aria-hidden="true">
+                            +
+                        </span>
+
+                    </div>
+
+
+                    <!-- UPLOAD FORM -->
+
+                    <form
+                        id="uploadForm"
+                        enctype="multipart/form-data"
+                    >
+
+                        <label
+                            for="fileInput"
+                            class="upload-dropzone"
+                        >
+
+                            <div class="upload-icon" aria-hidden="true">
+                                ↑
+                            </div>
+
+                            <strong>
+                                Choose a document
+                            </strong>
+
+                            <span>
+                                Click to browse files
+                            </span>
+
+                            <small>
+                                PDF, DOCX, PPTX, XLSX, CSV,
+                                TXT, MD, JPG, PNG, WEBP
+                            </small>
+
+                        </label>
+
+
+                        <input
+                            type="file"
+                            id="fileInput"
+                            name="file"
+                            accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.jpg,.jpeg,.png,.webp"
+                            required
+                            aria-label="Choose a document to upload"
+                        >
+
+
+                        <button
+                            type="submit"
+                            id="uploadButton"
+                            class="primary-button upload-button"
+                        >
+                            Upload Document
+                        </button>
+
+                    </form>
+
+
+                    <!-- UPLOAD STATUS -->
+
+                    <div
+                        id="uploadStatus"
+                        class="upload-status"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+
+                </section>
+
+
+                <!-- DOCUMENT MANAGEMENT PANEL -->
+
+                <section class="panel documents-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+
+                            <h3>Your Documents</h3>
+
+                            <p>
+                                Manage your uploaded files.
+                            </p>
+
+                        </div>
+
+                        <span
+                            class="document-count"
+                            aria-label="Number of documents"
+                        >
+                            <span id="documentCount">0</span>
+                        </span>
+
+                    </div>
+
+
+                    <!-- DOCUMENT LIST -->
+
+                    <div
+                        id="documentList"
+                        class="document-list"
+                        aria-live="polite"
+                    >
+
+                        <p class="empty-state">
+                            No documents uploaded yet.
+                        </p>
+
+                    </div>
+
+                </section>
+
+            </aside>
+
+
+            <!-- =================================
+                 RIGHT CHAT AREA
+            ================================== -->
+
+            <section class="chat-panel">
+
+                <!-- CHAT HEADER -->
+
+                <div class="chat-header">
+
+                    <div class="chat-title">
+
+                        <div
+                            class="assistant-avatar"
+                            aria-hidden="true"
+                        >
+                            K
+                        </div>
+
+                        <div>
+
+                            <h3>Ask Knowly</h3>
+
+                            <p>
+                                Your personal document assistant
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="chat-mode">
+                        Multimodal RAG
+                    </div>
+
+                </div>
+
+
+                <!-- =================================
+                     CHAT MESSAGES
+                ================================== -->
+
+                <div
+                    id="chatContainer"
+                    class="chat-container"
+                    aria-live="polite"
+                    aria-label="Conversation"
+                >
+
+                    <!-- INITIAL WELCOME MESSAGE -->
+
+                    <div class="welcome-message">
+
+                        <div
+                            class="welcome-avatar"
+                            aria-hidden="true"
+                        >
+                            K
+                        </div>
+
+                        <h3>
+                            What would you like to know?
+                        </h3>
+
+                        <p>
+                            Upload a document and ask Knowly
+                            anything about its content.
+                        </p>
+
+
+                        <!-- SUGGESTED QUESTIONS -->
+
+                        <div class="suggestion-list">
+
+                            <button
+                                type="button"
+                                class="suggestion-button"
+                                data-question="Summarize my document."
+                            >
+                                Summarize my document
+                            </button>
+
+
+                            <button
+                                type="button"
+                                class="suggestion-button"
+                                data-question="Explain the important points."
+                            >
+                                Explain important points
+                            </button>
+
+
+                            <button
+                                type="button"
+                                class="suggestion-button"
+                                data-question="Find important tables and charts."
+                            >
+                                Find tables and charts
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- =================================
+                     CHAT INPUT
+                ================================== -->
+
+                <div class="chat-input-area">
+
+                    <form id="questionForm">
+
+                        <div class="chat-input-wrapper">
+
+                            <textarea
+                                id="questionInput"
+                                name="question"
+                                placeholder="Ask anything about your documents..."
+                                rows="1"
+                                maxlength="5000"
+                                required
+                                aria-label="Enter your question"
+                            ></textarea>
+
+
+                            <button
+                                type="submit"
+                                id="askButton"
+                                class="send-button"
+                                aria-label="Send question"
+                                title="Send question"
+                            >
+                                ↑
+                            </button>
+
+                        </div>
+
+                    </form>
+
+
+                    <!-- INPUT FOOTER -->
+
+                    <div class="input-footer">
+
+                        <span>
+                            Knowly can make mistakes.
+                            Verify important information.
+                        </span>
+
+                        <span>
+                            Powered by AI
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+        </section>
+
+
+        <!-- =====================================
+             FOOTER
+        ====================================== -->
+
+        <footer class="app-footer">
+
+            <p>
+                Knowly &copy; 2026.
+                Intelligent document understanding.
+            </p>
+
+            <span>
+                Built with AI and RAG
+            </span>
+
+        </footer>
+
+    </main>
+
+</body>
+
+</html>

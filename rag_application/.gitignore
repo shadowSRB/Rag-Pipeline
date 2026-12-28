@@ -1,0 +1,79 @@
+
+# ==========================================
+# KNOWLY - GIT IGNORE
+# ==========================================
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+
+# Uploaded documents
+data/uploads/*
+!data/uploads/.gitkeep
+
+# Extracted images
+data/extracted_images/*
+!data/extracted_images/.gitkeep
+
+# Extracted tables
+data/extracted_tables/*
+!data/extracted_tables/.gitkeep
+
+# Qdrant local database
+data/qdrant_storage/
+
+# Logs
+*.log
+logs/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node dependencies (if added later)
+node_modules/
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+data/uploads/
+data/extracted_images/
+data/extracted_tables/
+data/qdrant_storage/
+*.log
