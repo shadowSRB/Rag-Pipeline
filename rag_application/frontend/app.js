@@ -1,6 +1,8 @@
+
 /*
  * KNOWLY - FRONTEND APPLICATION
  * Document upload, selection, management and grounded RAG chat.
+ * Includes KaTeX mathematical expression rendering.
  */
 
 const API_BASE_URL = "http://127.0.0.1:8000";
@@ -279,7 +281,6 @@ async function loadDocuments() {
 
         uploadedDocuments = result.documents || [];
 
-        // Automatically select the only available document.
         if (
             uploadedDocuments.length === 1 &&
             !selectedDocumentId
@@ -288,7 +289,6 @@ async function loadDocuments() {
                 uploadedDocuments[0].document_id;
         }
 
-        // Clear selection if the selected document no longer exists.
         if (
             selectedDocumentId &&
             !uploadedDocuments.some(
@@ -487,7 +487,6 @@ async function handleQuestion(event) {
 
     if (!question) return;
 
-    // Do not search the entire database accidentally.
     if (!selectedDocumentId) {
         addChatMessage(
             "Please select a document from the sidebar before asking a question.",
@@ -605,6 +604,9 @@ function addAnswerMessage(result) {
 
     message.appendChild(answer);
 
+    // Render mathematical expressions after Markdown.
+    renderMath(answer);
+
     const sources = result.sources || [];
 
     if (sources.length) {
@@ -620,9 +622,7 @@ function addAnswerMessage(result) {
             const item = document.createElement("div");
             item.className = "source-item";
 
-            const filename =
-                source.filename || "Document";
-
+            const filename = source.filename || "Document";
             const page = source.page_number;
 
             item.textContent =
@@ -639,6 +639,40 @@ function addAnswerMessage(result) {
 
     container.appendChild(message);
     scrollChatToBottom();
+}
+
+
+// ==================================================
+// MATHEMATICAL EXPRESSION RENDERER
+// ==================================================
+
+function renderMath(element) {
+    if (typeof window.renderMathInElement !== "function") {
+        console.error(
+            "KaTeX Auto-render is unavailable. Check the KaTeX scripts in index.html."
+        );
+        return;
+    }
+
+    window.renderMathInElement(element, {
+        delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "\\[", right: "\\]", display: true },
+            { left: "\\(", right: "\\)", display: false }
+        ],
+        throwOnError: false,
+        strict: "ignore",
+        trust: false,
+        ignoredTags: [
+            "script",
+            "noscript",
+            "style",
+            "textarea",
+            "pre",
+            "code",
+            "option"
+        ]
+    });
 }
 
 

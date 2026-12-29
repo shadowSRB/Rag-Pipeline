@@ -9,19 +9,18 @@ Tests:
 - Image resizing.
 - PDF embedded image extraction.
 - Invalid image handling.
+- Missing image handling.
 
 Uses temporary test files.
 Does not require uploaded documents.
 """
 
-import io
 import tempfile
 import unittest
 
 from pathlib import Path
 
 import fitz
-
 from PIL import Image
 
 from backend.services.image_processor import (
@@ -37,11 +36,9 @@ class TestImageExtraction(unittest.TestCase):
         """Create temporary test environment."""
 
         self.temp_dir = tempfile.TemporaryDirectory()
-
         self.base_dir = Path(self.temp_dir.name)
 
         self.output_dir = self.base_dir / "extracted_images"
-
         self.output_dir.mkdir(parents=True)
 
         self.processor = ImageProcessor(
@@ -93,28 +90,14 @@ class TestImageExtraction(unittest.TestCase):
             "PNG",
         )
 
-        result = self.processor.process_image(
-            image_path
-        )
+        result = self.processor.process_image(image_path)
 
-        self.assertEqual(
-            result["status"],
-            "success",
-        )
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["format"], "PNG")
+        self.assertTrue(Path(result["image_path"]).exists())
 
-        self.assertEqual(
-            result["format"],
-            "PNG",
-        )
-
-        self.assertTrue(
-            Path(result["image_path"]).exists()
-        )
-
-        self.assertGreater(
-            result["width"],
-            0,
-        )
+        self.assertGreater(result["width"], 0)
+        self.assertGreater(result["height"], 0)
 
         print("PASS: PNG processing")
 
@@ -130,23 +113,14 @@ class TestImageExtraction(unittest.TestCase):
             "JPEG",
         )
 
-        result = self.processor.process_image(
-            image_path
-        )
+        result = self.processor.process_image(image_path)
 
-        self.assertEqual(
-            result["status"],
-            "success",
-        )
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["format"], "JPEG")
+        self.assertTrue(Path(result["image_path"]).exists())
 
-        self.assertEqual(
-            result["format"],
-            "JPEG",
-        )
-
-        self.assertTrue(
-            Path(result["image_path"]).exists()
-        )
+        self.assertGreater(result["width"], 0)
+        self.assertGreater(result["height"], 0)
 
         print("PASS: JPEG processing")
 
@@ -163,19 +137,15 @@ class TestImageExtraction(unittest.TestCase):
             (2400, 1800),
         )
 
-        result = self.processor.process_image(
-            image_path
-        )
+        result = self.processor.process_image(image_path)
 
         self.assertLessEqual(
             max(result["width"], result["height"]),
             800,
         )
 
-        self.assertEqual(
-            result["original_width"],
-            2400,
-        )
+        self.assertEqual(result["original_width"], 2400)
+        self.assertEqual(result["original_height"], 1800)
 
         print("PASS: Image resizing")
 
@@ -184,15 +154,13 @@ class TestImageExtraction(unittest.TestCase):
     # ---------------------------------------------------------
 
     def test_image_metadata(self):
-        """Verify image metadata is preserved."""
+        """Verify image metadata is returned."""
 
         image_path = self.create_test_image(
             "metadata_image.png",
         )
 
-        result = self.processor.process_image(
-            image_path
-        )
+        result = self.processor.process_image(image_path)
 
         self.assertIn("filename", result)
         self.assertIn("width", result)
@@ -226,7 +194,6 @@ class TestImageExtraction(unittest.TestCase):
 
         pdf_path = self.base_dir / "test_document.pdf"
 
-        # Create a PDF containing an embedded image.
         document = fitz.open()
 
         page = document.new_page(
@@ -242,29 +209,25 @@ class TestImageExtraction(unittest.TestCase):
         document.save(pdf_path)
         document.close()
 
-        results = self.processor.extract_pdf_images(
-            pdf_path
-        )
+        results = self.processor.extract_pdf_images(pdf_path)
 
-        self.assertGreaterEqual(
-            len(results),
-            1,
-        )
+        self.assertGreaterEqual(len(results), 1)
 
         extracted = results[0]
 
-        self.assertEqual(
-            extracted["page_number"],
-            1,
-        )
-
-        self.assertEqual(
-            extracted["filename"],
-            "test_document.pdf",
-        )
+        self.assertEqual(extracted["page_number"], 1)
+        self.assertEqual(extracted["filename"], "test_document.pdf")
 
         self.assertTrue(
             Path(extracted["image_path"]).exists()
+        )
+
+        self.assertGreater(extracted["width"], 0)
+        self.assertGreater(extracted["height"], 0)
+
+        self.assertEqual(
+            len(extracted["content_hash"]),
+            64,
         )
 
         print("PASS: PDF embedded image extraction")
@@ -287,9 +250,7 @@ class TestImageExtraction(unittest.TestCase):
         )
 
         with self.assertRaises(ImageProcessingError):
-            self.processor.process_image(
-                invalid_path
-            )
+            self.processor.process_image(invalid_path)
 
         print("PASS: Invalid image rejection")
 
@@ -303,9 +264,7 @@ class TestImageExtraction(unittest.TestCase):
         missing_path = self.base_dir / "missing.png"
 
         with self.assertRaises(FileNotFoundError):
-            self.processor.process_image(
-                missing_path
-            )
+            self.processor.process_image(missing_path)
 
         print("PASS: Missing image rejection")
 

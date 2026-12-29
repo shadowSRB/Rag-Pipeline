@@ -1,288 +1,188 @@
 
 """
-Knowly - Local Multimodal Embeddings Service
+Knowly - Cloudflare Workers AI Embedding Service
+
+Provider:
+    Cloudflare Workers AI
 
 Model:
-    nvidia/llama-nemotron-embed-vl-1b-v2
+    @cf/baai/bge-m3
 
 Responsibilities:
     - Generate text query embeddings.
-    - Generate text document embeddings.
-    - Generate image embeddings.
-    - Generate combined image-text embeddings.
-    - Support batch processing.
-    - Validate embedding dimensions.
-    - Run inference locally on CPU.
-    - Never generate fake or random embeddings.
+    - Generate document embeddings.
+    - Generate batch text embeddings.
+    - Validate embedding dimensions and numerical values.
+    - Support asynchronous API requests.
+    - Provide embedding service health status.
 
-No RunPod endpoint or API key required.
+Architecture:
+    Text -> Cloudflare BGE-M3 -> 1024-dimensional vector
+
+    Image -> Gemini analysis -> Text description
+          -> Cloudflare BGE-M3 -> 1024-dimensional vector
+
+BGE-M3 is used exclusively for text embeddings.
 """
 
 from __future__ import annotations
 
-import asyncio
-import gc
 import logging
 import math
-import os
-import threading
-
-from pathlib import Path
 from typing import Any
 
-import numpy as np
-import torch
+import httpx
 
-from PIL import Image
+from backend.utils.config import settings
 
 
 logger = logging.getLogger(__name__)
 
 
-class MultimodalEmbeddingError(Exception):
-    """Raised when local embedding generation fails."""
+# =========================================================
+# CUSTOM EXCEPTION
+# =========================================================
 
+class MultimodalEmbeddingError(Exception):
+    """Raised when embedding generation fails."""
+
+
+# =========================================================
+# EMBEDDING SERVICE
+# =========================================================
 
 class MultimodalEmbeddingService:
-    """Local NVIDIA Nemotron multimodal embedding service."""
+    """Cloudflare Workers AI BGE-M3 text embedding service."""
 
-    MODEL_NAME = "nvidia/llama-nemotron-embed-vl-1b-v2"
-    EXPECTED_DIMENSION = 2048
+    MODEL_NAME = "@cf/baai/bge-m3"
 
-    SUPPORTED_IMAGE_FORMATS = {
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".webp",
-    }
+    EXPECTED_DIMENSION = 1024
 
-    def __init__(
-        self,
-        model_name: str | None = None,
-        device: str = "cpu",
-        batch_size: int = 1,
-        max_image_size: int = 20 * 1024 * 1024,
-    ) -> None:
+    MAX_BATCH_SIZE = 32
 
-        self.model_name = (
-            model_name
-            or os.getenv("MULTIMODAL_MODEL", self.MODEL_NAME)
-        ).strip()
+    def __init__(self) -> None:
 
-        self.device = device
-        self.batch_size = max(1, batch_size)
-        self.max_image_size = max_image_size
+        self.model_name = settings.MULTIMODAL_MODEL
 
-        self.embedding_dimension: int | None = None
+        self.api_url = settings.MULTIMODAL_API_URL
 
-        self._model = None
-        self._model_lock = threading.RLock()
+        self.api_key = settings.MULTIMODAL_API_KEY
 
-        self._loaded = False
+        self.embedding_dimension = self.EXPECTED_DIMENSION
 
-    # ---------------------------------------------------------
+        self.timeout = httpx.Timeout(
+            60.0,
+            connect=15.0,
+        )
+
+    # =====================================================
     # CONFIGURATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     @property
     def is_configured(self) -> bool:
-        """Check local model configuration."""
+        """Check whether Cloudflare credentials are available."""
 
         return bool(
             self.model_name
-            and self.device == "cpu"
+            and self.api_url
+            and self.api_key
         )
 
     @property
+    def model(self) -> str:
+        """Return the configured embedding model."""
+
+        return self.model_name
+
+    @property
     def is_loaded(self) -> bool:
-        """Check whether the model has been loaded."""
-
-        return self._loaded and self._model is not None
-
-    # ---------------------------------------------------------
-    # MODEL LOADING
-    # ---------------------------------------------------------
-
-    def load_model(self) -> None:
         """
-        Load NVIDIA Nemotron locally.
+        Compatibility property.
 
-        The first execution downloads model files from Hugging Face.
-        Subsequent executions use the local Hugging Face cache.
-
-        BF16 reduces memory usage compared with FP32.
+        Cloudflare hosts the model remotely.
+        No local model loading is required.
         """
 
-        if self.is_loaded:
-            return
+        return self.is_configured
 
-        with self._model_lock:
+    # =====================================================
+    # ENDPOINT
+    # =====================================================
 
-            if self.is_loaded:
-                return
+    def _get_endpoint(self) -> str:
+        """Build the Cloudflare Workers AI model endpoint."""
 
-            try:
-                from sentence_transformers import SentenceTransformer
+        if not self.api_url:
+            raise MultimodalEmbeddingError(
+                "MULTIMODAL_API_URL is not configured."
+            )
 
-                dtype_name = os.getenv(
-                    "MULTIMODAL_DTYPE",
-                    "bfloat16",
-                ).lower()
+        if not self.model_name:
+            raise MultimodalEmbeddingError(
+                "MULTIMODAL_MODEL is not configured."
+            )
 
-                if dtype_name == "bfloat16":
-                    model_dtype = torch.bfloat16
+        endpoint = self.api_url.rstrip("/")
 
-                elif dtype_name == "float32":
-                    model_dtype = torch.float32
+        if endpoint.endswith("/ai/run"):
+            endpoint = f"{endpoint}/{self.model_name}"
 
-                else:
-                    raise MultimodalEmbeddingError(
-                        "MULTIMODAL_DTYPE must be "
-                        "'bfloat16' or 'float32'."
-                    )
+        elif not endpoint.endswith(self.model_name):
+            endpoint = f"{endpoint}/{self.model_name}"
 
-                logger.info(
-                    "Loading NVIDIA Nemotron model: %s",
-                    self.model_name,
-                )
+        return endpoint
 
-                self._model = SentenceTransformer(
-                    self.model_name,
-                    device=self.device,
-                    trust_remote_code=True,
-                    model_kwargs={
-                        "torch_dtype": model_dtype,
-                    },
-                )
-
-                self._loaded = True
-
-                logger.info(
-                    "NVIDIA Nemotron model loaded successfully on CPU."
-                )
-
-            except Exception as exc:
-
-                self._model = None
-                self._loaded = False
-
-                logger.exception(
-                    "Failed to load NVIDIA Nemotron model."
-                )
-
-                raise MultimodalEmbeddingError(
-                    "Could not load NVIDIA Nemotron locally. "
-                    "Check your dependencies, available RAM, "
-                    "internet connection, and Hugging Face model access. "
-                    f"Details: {exc}"
-                ) from exc
-
-    def _get_model(self):
-        """Return the loaded model."""
-
-        if not self.is_loaded:
-            self.load_model()
-
-        return self._model
-
-    # ---------------------------------------------------------
+    # =====================================================
     # INPUT VALIDATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
     def _validate_text(text: str) -> None:
-        """Validate text input."""
+        """Validate a single text input."""
 
         if not isinstance(text, str):
-            raise ValueError("Text input must be a string.")
+            raise ValueError(
+                "Embedding input must be a string."
+            )
 
         if not text.strip():
-            raise ValueError("Text input cannot be empty.")
-
-    def _validate_image(
-        self,
-        image_path: str | Path,
-    ) -> Path:
-        """Validate image file."""
-
-        path = Path(image_path)
-
-        if not path.exists():
-            raise FileNotFoundError(
-                f"Image not found: {path}"
-            )
-
-        if not path.is_file():
             raise ValueError(
-                "Image path must point to a file."
+                "Embedding input cannot be empty."
             )
 
-        if path.suffix.lower() not in self.SUPPORTED_IMAGE_FORMATS:
+    @classmethod
+    def _validate_text_batch(
+        cls,
+        texts: list[str],
+    ) -> None:
+        """Validate a batch of text inputs."""
+
+        if not isinstance(texts, list) or not texts:
             raise ValueError(
-                f"Unsupported image format: {path.suffix}"
+                "Text batch cannot be empty."
             )
 
-        file_size = path.stat().st_size
+        for text in texts:
+            cls._validate_text(text)
 
-        if file_size == 0:
-            raise ValueError("Image file is empty.")
-
-        if file_size > self.max_image_size:
-            raise ValueError(
-                "Image exceeds the maximum permitted size."
-            )
-
-        return path
-
-    # ---------------------------------------------------------
-    # IMAGE LOADING
-    # ---------------------------------------------------------
-
-    def _load_image(
-        self,
-        image_path: str | Path,
-    ) -> Image.Image:
-        """Load an image and convert it to RGB."""
-
-        path = self._validate_image(image_path)
-
-        try:
-            with Image.open(path) as source:
-                source.load()
-                return source.convert("RGB")
-
-        except Exception as exc:
-            raise MultimodalEmbeddingError(
-                f"Could not load image {path}: {exc}"
-            ) from exc
-
-    # ---------------------------------------------------------
-    # EMBEDDING VALIDATION
-    # ---------------------------------------------------------
+    # =====================================================
+    # RESPONSE VALIDATION
+    # =====================================================
 
     def _validate_embeddings(
         self,
         embeddings: Any,
         expected_count: int,
     ) -> list[list[float]]:
-        """Validate real model-generated embeddings."""
-
-        if hasattr(embeddings, "detach"):
-            embeddings = (
-                embeddings.detach()
-                .cpu()
-                .numpy()
-            )
-
-        if hasattr(embeddings, "tolist"):
-            embeddings = embeddings.tolist()
+        """Validate vectors returned by Cloudflare."""
 
         if not isinstance(embeddings, list):
             raise MultimodalEmbeddingError(
-                "Model returned an invalid embedding format."
+                "Cloudflare returned an invalid embedding format."
             )
 
-        # Handle a single vector returned as a flat list.
+        # Handle one vector returned as a flat list.
         if (
             expected_count == 1
             and embeddings
@@ -296,179 +196,188 @@ class MultimodalEmbeddingService:
                 f"received {len(embeddings)}."
             )
 
-        validated = []
+        validated_embeddings = []
 
         for vector in embeddings:
 
             if not isinstance(vector, list) or not vector:
                 raise MultimodalEmbeddingError(
-                    "Received an empty embedding vector."
+                    "Cloudflare returned an empty embedding."
                 )
 
-            if not all(
-                isinstance(value, (int, float))
-                and not isinstance(value, bool)
-                and math.isfinite(value)
-                for value in vector
-            ):
-                raise MultimodalEmbeddingError(
-                    "Embedding contains invalid numerical values."
-                )
+            validated_vector = []
 
-            vector = [float(value) for value in vector]
+            for value in vector:
 
-            if len(vector) != self.EXPECTED_DIMENSION:
+                if isinstance(value, bool):
+                    raise MultimodalEmbeddingError(
+                        "Embedding contains an invalid value."
+                    )
+
+                try:
+                    number = float(value)
+
+                except (TypeError, ValueError) as exc:
+                    raise MultimodalEmbeddingError(
+                        "Embedding contains a non-numeric value."
+                    ) from exc
+
+                if not math.isfinite(number):
+                    raise MultimodalEmbeddingError(
+                        "Embedding contains an invalid numerical value."
+                    )
+
+                validated_vector.append(number)
+
+            if len(validated_vector) != self.EXPECTED_DIMENSION:
                 raise MultimodalEmbeddingError(
                     f"Expected {self.EXPECTED_DIMENSION} dimensions, "
-                    f"received {len(vector)}."
+                    f"received {len(validated_vector)}."
                 )
 
-            validated.append(vector)
+            validated_embeddings.append(
+                validated_vector
+            )
 
-        if self.embedding_dimension is None:
-            self.embedding_dimension = self.EXPECTED_DIMENSION
+        return validated_embeddings
 
-        return validated
+    # =====================================================
+    # CLOUDFLARE API REQUEST
+    # =====================================================
 
-    # ---------------------------------------------------------
-    # INTERNAL MODEL INFERENCE
-    # ---------------------------------------------------------
-
-    def _encode_query(
+    async def _request(
         self,
         texts: list[str],
     ) -> list[list[float]]:
-        """Generate query embeddings."""
+        """Send a batch of text inputs to Cloudflare."""
 
-        for text in texts:
-            self._validate_text(text)
+        self._validate_text_batch(texts)
 
-        with self._model_lock:
-
-            model = self._get_model()
-
-            with torch.inference_mode():
-
-                embeddings = model.encode_query(
-                    texts,
-                    batch_size=self.batch_size,
-                    convert_to_numpy=True,
-                    normalize_embeddings=True,
-                    show_progress_bar=False,
-                )
-
-            return self._validate_embeddings(
-                embeddings,
-                len(texts),
+        if len(texts) > self.MAX_BATCH_SIZE:
+            raise ValueError(
+                f"Maximum batch size is {self.MAX_BATCH_SIZE}."
             )
 
-    def _encode_documents(
-        self,
-        texts: list[str],
-    ) -> list[list[float]]:
-        """Generate document embeddings."""
-
-        for text in texts:
-            self._validate_text(text)
-
-        with self._model_lock:
-
-            model = self._get_model()
-
-            with torch.inference_mode():
-
-                embeddings = model.encode_document(
-                    texts,
-                    batch_size=self.batch_size,
-                    convert_to_numpy=True,
-                    normalize_embeddings=True,
-                    show_progress_bar=False,
-                )
-
-            return self._validate_embeddings(
-                embeddings,
-                len(texts),
+        if not self.is_configured:
+            raise MultimodalEmbeddingError(
+                "Cloudflare Workers AI is not configured. "
+                "Check MULTIMODAL_API_URL, "
+                "MULTIMODAL_API_KEY and MULTIMODAL_MODEL."
             )
 
-    def _encode_images(
-        self,
-        image_paths: list[str | Path],
-    ) -> list[list[float]]:
-        """Generate image document embeddings."""
+        endpoint = self._get_endpoint()
 
-        images = []
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
 
-        try:
-            for image_path in image_paths:
-                images.append(
-                    self._load_image(image_path)
-                )
-
-            with self._model_lock:
-
-                model = self._get_model()
-
-                with torch.inference_mode():
-
-                    embeddings = model.encode(
-                        images,
-                        batch_size=self.batch_size,
-                        convert_to_numpy=True,
-                        normalize_embeddings=True,
-                        show_progress_bar=False,
-                    )
-
-                return self._validate_embeddings(
-                    embeddings,
-                    len(images),
-                )
-
-        finally:
-            for image in images:
-                image.close()
-
-    def _encode_multimodal_document(
-        self,
-        text: str,
-        image_path: str | Path,
-    ) -> list[float]:
-        """Generate one combined image-text document embedding."""
-
-        self._validate_text(text)
-
-        image = self._load_image(image_path)
+        payload = {
+            "text": [
+                text.strip()
+                for text in texts
+            ]
+        }
 
         try:
-            multimodal_document = {
-                "image": image,
-                "text": text.strip(),
-            }
 
-            with self._model_lock:
+            async with httpx.AsyncClient(
+                timeout=self.timeout
+            ) as client:
 
-                model = self._get_model()
+                response = await client.post(
+                    endpoint,
+                    headers=headers,
+                    json=payload,
+                )
 
-                with torch.inference_mode():
+                response.raise_for_status()
 
-                    embeddings = model.encode(
-                        [multimodal_document],
-                        batch_size=1,
-                        convert_to_numpy=True,
-                        normalize_embeddings=True,
-                        show_progress_bar=False,
-                    )
+                body = response.json()
 
-                return self._validate_embeddings(
-                    embeddings,
-                    1,
-                )[0]
+        except httpx.HTTPStatusError as exc:
 
-        finally:
-            image.close()
+            status_code = exc.response.status_code
 
-    # ---------------------------------------------------------
-    # PUBLIC QUERY EMBEDDINGS
-    # ---------------------------------------------------------
+            logger.error(
+                "Cloudflare embedding API returned HTTP %s.",
+                status_code,
+            )
+
+            raise MultimodalEmbeddingError(
+                f"Cloudflare embedding request failed "
+                f"with HTTP {status_code}."
+            ) from exc
+
+        except httpx.RequestError as exc:
+
+            logger.exception(
+                "Could not connect to Cloudflare Workers AI."
+            )
+
+            raise MultimodalEmbeddingError(
+                "Cloudflare connection failed."
+            ) from exc
+
+        except ValueError as exc:
+
+            raise MultimodalEmbeddingError(
+                "Cloudflare returned an invalid JSON response."
+            ) from exc
+
+        # -------------------------------------------------
+        # RESPONSE EXTRACTION
+        # -------------------------------------------------
+
+        if not isinstance(body, dict):
+            raise MultimodalEmbeddingError(
+                "Cloudflare returned an invalid response."
+            )
+
+        if body.get("success") is False:
+
+            errors = body.get("errors", [])
+
+            logger.error(
+                "Cloudflare reported an unsuccessful request."
+            )
+
+            raise MultimodalEmbeddingError(
+                f"Cloudflare embedding request was unsuccessful. "
+                f"Error details: {errors}"
+            )
+
+        result = body.get("result", body)
+
+        if not isinstance(result, dict):
+            raise MultimodalEmbeddingError(
+                "Cloudflare returned an unexpected result."
+            )
+
+        vectors = (
+            result.get("data")
+            or result.get("embeddings")
+        )
+
+        # Support wrapped embedding objects.
+        if (
+            isinstance(vectors, list)
+            and vectors
+            and isinstance(vectors[0], dict)
+        ):
+            vectors = [
+                item.get("embedding")
+                for item in vectors
+            ]
+
+        return self._validate_embeddings(
+            embeddings=vectors,
+            expected_count=len(texts),
+        )
+
+    # =====================================================
+    # QUERY EMBEDDINGS
+    # =====================================================
 
     async def embed_query(
         self,
@@ -476,211 +385,194 @@ class MultimodalEmbeddingService:
     ) -> list[float]:
         """Generate an embedding for a user query."""
 
-        results = await asyncio.to_thread(
-            self._encode_query,
-            [text],
-        )
+        self._validate_text(text)
 
-        return results[0]
+        embeddings = await self._request([text])
+
+        return embeddings[0]
 
     async def embed_text(
         self,
         text: str,
     ) -> list[float]:
-        """Backward-compatible alias for query embedding."""
+        """Backward-compatible text embedding method."""
 
         return await self.embed_query(text)
 
-    # ---------------------------------------------------------
-    # PUBLIC DOCUMENT EMBEDDINGS
-    # ---------------------------------------------------------
+    # =====================================================
+    # DOCUMENT EMBEDDINGS
+    # =====================================================
 
     async def embed_document(
         self,
         text: str,
     ) -> list[float]:
-        """Generate an embedding for one document passage."""
+        """Generate an embedding for a document passage."""
 
-        results = await asyncio.to_thread(
-            self._encode_documents,
-            [text],
-        )
+        self._validate_text(text)
 
-        return results[0]
+        embeddings = await self._request([text])
+
+        return embeddings[0]
 
     async def embed_text_batch(
         self,
         texts: list[str],
     ) -> list[list[float]]:
-        """Generate document embeddings for a text batch."""
+        """
+        Generate embeddings for multiple document chunks.
 
-        if not texts:
-            raise ValueError("Text batch cannot be empty.")
+        Automatically divides large batches into smaller
+        requests to avoid oversized API requests.
+        """
 
-        return await asyncio.to_thread(
-            self._encode_documents,
-            texts,
-        )
+        self._validate_text_batch(texts)
 
-    # ---------------------------------------------------------
+        all_embeddings = []
+
+        for start in range(
+            0,
+            len(texts),
+            self.MAX_BATCH_SIZE,
+        ):
+
+            batch = texts[
+                start:start + self.MAX_BATCH_SIZE
+            ]
+
+            embeddings = await self._request(batch)
+
+            all_embeddings.extend(embeddings)
+
+        return all_embeddings
+
+    # =====================================================
     # IMAGE EMBEDDINGS
-    # ---------------------------------------------------------
+    # =====================================================
 
     async def embed_image(
         self,
-        image_path: str | Path,
+        image_path: str,
     ) -> list[float]:
-        """Generate an embedding for one image."""
+        """
+        Direct image embeddings are not supported.
 
-        results = await asyncio.to_thread(
-            self._encode_images,
-            [image_path],
+        Use Gemini to analyse the image and embed
+        its textual description instead.
+        """
+
+        raise NotImplementedError(
+            "BGE-M3 is a text-only embedding model. "
+            "Use Gemini to analyse the image and embed "
+            "its textual description instead."
         )
-
-        return results[0]
 
     async def embed_image_batch(
         self,
-        image_paths: list[str | Path],
+        image_paths: list[str],
     ) -> list[list[float]]:
-        """Generate embeddings for multiple images."""
 
-        if not image_paths:
-            raise ValueError(
-                "Image batch cannot be empty."
-            )
-
-        return await asyncio.to_thread(
-            self._encode_images,
-            image_paths,
+        raise NotImplementedError(
+            "BGE-M3 does not support image embeddings."
         )
-
-    # ---------------------------------------------------------
-    # COMBINED IMAGE + TEXT
-    # ---------------------------------------------------------
 
     async def embed_multimodal_document(
         self,
         text: str,
-        image_path: str | Path,
+        image_path: str,
     ) -> list[float]:
-        """
-        Generate one embedding from an image and its text.
 
-        Useful for pages containing charts, diagrams,
-        tables, and OCR-extracted text.
-        """
-
-        return await asyncio.to_thread(
-            self._encode_multimodal_document,
-            text,
-            image_path,
+        raise NotImplementedError(
+            "Direct image-text embeddings are not supported. "
+            "Use Gemini image analysis followed by text embedding."
         )
+
+    # =====================================================
+    # MIXED EMBEDDINGS
+    # =====================================================
 
     async def embed_mixed(
         self,
         texts: list[str] | None = None,
-        image_paths: list[str | Path] | None = None,
+        image_paths: list[str] | None = None,
     ) -> list[list[float]]:
         """
-        Generate separate document embeddings.
+        Generate text embeddings.
 
-        Result order:
-            1. Text embeddings
-            2. Image embeddings
+        Image paths are rejected because BGE-M3 is text-only.
         """
 
         texts = texts or []
         image_paths = image_paths or []
 
-        if not texts and not image_paths:
-            raise ValueError(
-                "Provide at least one text or image."
+        if image_paths:
+            raise NotImplementedError(
+                "Image embeddings are not supported by BGE-M3. "
+                "Convert images into textual descriptions first."
             )
 
-        results = []
+        if not texts:
+            raise ValueError(
+                "Provide at least one text input."
+            )
 
-        if texts:
-            text_results = await self.embed_text_batch(texts)
-            results.extend(text_results)
-
-        if image_paths:
-            image_results = await self.embed_image_batch(image_paths)
-            results.extend(image_results)
-
-        return results
+        return await self.embed_text_batch(texts)
 
     async def embed_text_image_pair(
         self,
         text: str,
-        image_path: str | Path,
+        image_path: str,
     ) -> dict[str, list[float]]:
-        """
-        Generate separate text and image embeddings.
 
-        Both vectors use the same Nemotron model.
-        """
+        raise NotImplementedError(
+            "BGE-M3 supports text embeddings only. "
+            "Use the Gemini-generated image description "
+            "as text instead."
+        )
 
-        text_embedding = await self.embed_document(text)
+    # =====================================================
+    # STATUS
+    # =====================================================
 
-        image_embedding = await self.embed_image(image_path)
+    def get_embedding_dimension(self) -> int:
+        """Return the embedding dimension."""
 
-        return {
-            "text_embedding": text_embedding,
-            "image_embedding": image_embedding,
-        }
-
-    # ---------------------------------------------------------
-    # STATUS AND DIMENSION
-    # ---------------------------------------------------------
-
-    def get_embedding_dimension(self) -> int | None:
-        """Return the actual validated embedding dimension."""
-
-        return self.embedding_dimension
+        return self.EXPECTED_DIMENSION
 
     async def health_check(self) -> dict[str, Any]:
-        """Return local model status."""
+        """Return embedding service configuration status."""
+
+        configured = self.is_configured
 
         return {
-            "configured": self.is_configured,
-            "provider": "Local inference",
+            "configured": configured,
+            "provider": "Cloudflare Workers AI",
             "model": self.model_name,
-            "device": self.device,
-            "loaded": self.is_loaded,
-            "dimension": self.embedding_dimension,
-            "available": self.is_loaded,
+            "device": "remote",
+            "loaded": configured,
+            "dimension": self.EXPECTED_DIMENSION,
+            "available": configured,
             "message": (
-                "Nemotron model loaded locally."
-                if self.is_loaded
-                else "Nemotron model has not been loaded yet."
+                "Cloudflare BGE-M3 is configured."
+                if configured
+                else "Cloudflare credentials or endpoint are missing."
             ),
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # CLEANUP
-    # ---------------------------------------------------------
+    # =====================================================
 
     async def close(self) -> None:
-        """Release model memory."""
-
-        with self._model_lock:
-
-            self._model = None
-            self._loaded = False
-
-            gc.collect()
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+        """No local model resources need to be released."""
 
         logger.info(
-            "Local Nemotron embedding service released."
+            "Cloudflare embedding service closed."
         )
 
 
-# ---------------------------------------------------------
+# =========================================================
 # SHARED SERVICE INSTANCE
-# ---------------------------------------------------------
+# =========================================================
 
 multimodal_embedding_service = MultimodalEmbeddingService()

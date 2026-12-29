@@ -3,27 +3,36 @@
 Knowly - Document Parser
 
 Responsibilities:
-- Detect document file types.
-- Extract PDF text page by page.
-- Extract DOCX paragraphs and tables.
-- Extract PPTX slide text and tables.
-- Extract XLSX worksheet data.
-- Extract CSV records.
-- Extract TXT and Markdown content.
-- Preserve source metadata and location references.
-- Return standardized parsing results.
+    - Detect supported document file types.
+    - Extract PDF text page by page.
+    - Extract DOCX paragraphs in document order.
+    - Extract PPTX slide text.
+    - Extract XLSX and CSV content in batches.
+    - Extract TXT and Markdown content.
+    - Preserve source and location metadata.
+    - Return standardized parsing results.
 
-Image extraction, OCR, chart processing and advanced table
-processing are handled by their respective service modules.
+Architecture:
+    DocumentParser handles primary text extraction.
+    TableProcessor handles structured table extraction.
+    ChartProcessor handles PDF visual extraction.
+    ImageProcessor handles uploaded image preparation.
 """
 
-from pathlib import Path
-from typing import Any
+from __future__ import annotations
+
 import csv
 import logging
 
+from pathlib import Path
+from typing import Any
+
 logger = logging.getLogger(__name__)
 
+
+# =========================================================
+# SUPPORTED FORMATS
+# =========================================================
 
 SUPPORTED_EXTENSIONS = {
     ".pdf",
@@ -37,6 +46,10 @@ SUPPORTED_EXTENSIONS = {
 }
 
 
+# =========================================================
+# DOCUMENT PARSER
+# =========================================================
+
 class DocumentParser:
     """Parse supported documents into standardized content."""
 
@@ -45,16 +58,40 @@ class DocumentParser:
         max_rows: int = 10000,
         max_columns: int = 200,
         batch_size: int = 500,
+        text_chunk_size: int = 10000,
     ) -> None:
+
+        if max_rows <= 0:
+            raise ValueError("max_rows must be greater than zero.")
+
+        if max_columns <= 0:
+            raise ValueError("max_columns must be greater than zero.")
+
+        if batch_size <= 0:
+            raise ValueError("batch_size must be greater than zero.")
+
+        if text_chunk_size <= 0:
+            raise ValueError(
+                "text_chunk_size must be greater than zero."
+            )
+
         self.max_rows = max_rows
         self.max_columns = max_columns
         self.batch_size = batch_size
+        self.text_chunk_size = text_chunk_size
+
+    # =====================================================
+    # FILE TYPE DETECTION
+    # =====================================================
 
     @staticmethod
-    def detect_file_type(file_path: str | Path) -> str:
+    def detect_file_type(
+        file_path: str | Path,
+    ) -> str:
         """Identify a document using its file extension."""
 
         path = Path(file_path)
+
         extension = path.suffix.lower()
 
         if extension not in SUPPORTED_EXTENSIONS:
@@ -64,6 +101,10 @@ class DocumentParser:
 
         return extension
 
+    # =====================================================
+    # MAIN DOCUMENT PARSER
+    # =====================================================
+
     def parse_document(
         self,
         file_path: str | Path,
@@ -71,13 +112,14 @@ class DocumentParser:
         """
         Main document parsing entry point.
 
-        Returns a standardized dictionary containing:
-        - filename
-        - file_type
-        - total_pages
-        - content_blocks
-        - metadata
-        - status
+        Returns:
+            filename
+            file_type
+            file_size
+            total_pages
+            content_blocks
+            metadata
+            status
         """
 
         path = Path(file_path)
@@ -99,7 +141,10 @@ class DocumentParser:
 
         file_type = self.detect_file_type(path)
 
-        logger.info("Parsing document: %s", path.name)
+        logger.info(
+            "Parsing document: %s",
+            path.name,
+        )
 
         parsers = {
             ".pdf": self._parse_pdf,
@@ -113,9 +158,13 @@ class DocumentParser:
         }
 
         try:
+
             result = parsers[file_type](path)
 
-            content_blocks = result.get("content_blocks", [])
+            content_blocks = result.get(
+                "content_blocks",
+                [],
+            )
 
             if not content_blocks:
                 raise ValueError(
@@ -123,31 +172,48 @@ class DocumentParser:
                 )
 
             return {
+
                 "filename": path.name,
+
                 "file_type": file_type,
+
                 "file_size": path.stat().st_size,
+
                 "total_pages": result.get("total_pages"),
+
                 "content_blocks": content_blocks,
+
                 "metadata": {
+
                     "source": str(path),
+
                     "filename": path.name,
+
                     "file_type": file_type,
+
                 },
+
                 "status": "success",
+
             }
 
         except Exception:
+
             logger.exception(
                 "Document parsing failed: %s",
                 path.name,
             )
+
             raise
 
-    # ---------------------------------------------------------
+    # =====================================================
     # PDF PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_pdf(self, path: Path) -> dict[str, Any]:
+    def _parse_pdf(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
         """Extract text page by page from PDF documents."""
 
         import fitz
@@ -155,196 +221,229 @@ class DocumentParser:
         content_blocks = []
 
         try:
+
             with fitz.open(path) as document:
 
+                total_pages = len(document)
+
                 for page_index, page in enumerate(document):
+
                     page_number = page_index + 1
 
                     text = page.get_text("text").strip()
 
-                    if text:
-                        content_blocks.append({
-                            "content_type": "text",
-                            "text": text,
-                            "page_number": page_number,
-                            "source": path.name,
-                        })
+                    if not text:
+                        continue
 
-                    # Extract tables when supported by the
-                    # installed PyMuPDF version.
-                    if hasattr(page, "find_tables"):
-                        try:
-                            tables = page.find_tables()
+                    content_blocks.append({
 
-                            for table_index, table in enumerate(
-                                tables.tables
-                            ):
-                                rows = table.extract()
+                        "content_type": "text",
 
-                                if rows:
-                                    content_blocks.append({
-                                        "content_type": "table",
-                                        "text": self._table_to_text(rows),
-                                        "data": rows,
-                                        "table_index": table_index,
-                                        "page_number": page_number,
-                                        "source": path.name,
-                                    })
+                        "text": text,
 
-                        except Exception:
-                            logger.warning(
-                                "Table extraction failed on PDF page %s",
-                                page_number,
-                            )
+                        "page_number": page_number,
 
-                total_pages = len(document)
+                        "source": path.name,
+
+                    })
 
         except Exception as exc:
+
             raise RuntimeError(
                 f"Unable to read PDF: {path.name}"
             ) from exc
 
         return {
+
             "total_pages": total_pages,
+
             "content_blocks": content_blocks,
+
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # DOCX PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_docx(self, path: Path) -> dict[str, Any]:
-        """Extract paragraphs and tables from DOCX documents."""
+    def _parse_docx(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
+        """Extract paragraphs from Word documents."""
 
         from docx import Document
 
-        document = Document(path)
-        content_blocks = []
-
-        # Preserve the original order of paragraphs and tables.
         from docx.text.paragraph import Paragraph
+
         from docx.table import Table
 
-        for element in document.element.body.iterchildren():
+        try:
 
-            if element.tag.endswith("}p"):
-                paragraph = Paragraph(element, document)
+            document = Document(path)
 
-                text = paragraph.text.strip()
+            content_blocks = []
 
-                if text:
-                    content_blocks.append({
-                        "content_type": "text",
-                        "text": text,
-                        "source": path.name,
-                        "page_number": None,
-                    })
+            # Preserve the original order of paragraphs
+            # and tables in the document.
+            for element in document.element.body.iterchildren():
 
-            elif element.tag.endswith("}tbl"):
-                table = Table(element, document)
+                if element.tag.endswith("}p"):
 
-                rows = [
-                    [cell.text.strip() for cell in row.cells]
-                    for row in table.rows
-                ]
+                    paragraph = Paragraph(
+                        element,
+                        document,
+                    )
 
-                if rows:
-                    content_blocks.append({
-                        "content_type": "table",
-                        "text": self._table_to_text(rows),
-                        "data": rows,
-                        "source": path.name,
-                        "page_number": None,
-                    })
+                    text = paragraph.text.strip()
 
-        return {
-            "total_pages": None,
-            "content_blocks": content_blocks,
-        }
+                    if text:
 
-    # ---------------------------------------------------------
+                        content_blocks.append({
+
+                            "content_type": "text",
+
+                            "text": text,
+
+                            "source": path.name,
+
+                            "page_number": None,
+
+                        })
+
+                elif element.tag.endswith("}tbl"):
+
+                    # TableProcessor owns structured table extraction.
+                    # Do not duplicate tables here.
+
+                    table = Table(
+                        element,
+                        document,
+                    )
+
+                    if not table.rows:
+                        continue
+
+            return {
+
+                "total_pages": None,
+
+                "content_blocks": content_blocks,
+
+            }
+
+        except Exception as exc:
+
+            raise RuntimeError(
+                f"Unable to read DOCX: {path.name}"
+            ) from exc
+
+    # =====================================================
     # PPTX PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_pptx(self, path: Path) -> dict[str, Any]:
-        """Extract text and tables from PowerPoint slides."""
+    def _parse_pptx(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
+        """Extract text from PowerPoint slides."""
 
         from pptx import Presentation
 
-        presentation = Presentation(path)
-        content_blocks = []
+        try:
 
-        for slide_index, slide in enumerate(presentation.slides):
-            slide_number = slide_index + 1
+            presentation = Presentation(path)
 
-            for shape in slide.shapes:
+            content_blocks = []
 
-                if shape.has_text_frame:
+            for slide_index, slide in enumerate(
+                presentation.slides
+            ):
+
+                slide_number = slide_index + 1
+
+                for shape in slide.shapes:
+
+                    if not shape.has_text_frame:
+                        continue
+
                     text = shape.text.strip()
 
-                    if text:
-                        content_blocks.append({
-                            "content_type": "text",
-                            "text": text,
-                            "slide_number": slide_number,
-                            "source": path.name,
-                        })
+                    if not text:
+                        continue
 
-                if shape.has_table:
-                    rows = [
-                        [
-                            cell.text.strip()
-                            for cell in row.cells
-                        ]
-                        for row in shape.table.rows
-                    ]
+                    content_blocks.append({
 
-                    if rows:
-                        content_blocks.append({
-                            "content_type": "table",
-                            "text": self._table_to_text(rows),
-                            "data": rows,
-                            "slide_number": slide_number,
-                            "source": path.name,
-                        })
+                        "content_type": "text",
 
-        return {
-            "total_pages": len(presentation.slides),
-            "content_blocks": content_blocks,
-        }
+                        "text": text,
 
-    # ---------------------------------------------------------
+                        "slide_number": slide_number,
+
+                        "source": path.name,
+
+                    })
+
+            return {
+
+                "total_pages": len(presentation.slides),
+
+                "content_blocks": content_blocks,
+
+            }
+
+        except Exception as exc:
+
+            raise RuntimeError(
+                f"Unable to read PPTX: {path.name}"
+            ) from exc
+
+    # =====================================================
     # XLSX PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_xlsx(self, path: Path) -> dict[str, Any]:
-        """Extract worksheet data using read-only mode."""
+    def _parse_xlsx(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
+        """
+        Extract spreadsheet rows in batches.
+
+        Structured table extraction remains the responsibility
+        of TableProcessor.
+        """
 
         from openpyxl import load_workbook
 
-        workbook = load_workbook(
-            filename=path,
-            read_only=True,
-            data_only=True,
-        )
+        workbook = None
 
         content_blocks = []
 
         try:
+
+            workbook = load_workbook(
+                filename=path,
+                read_only=True,
+                data_only=True,
+            )
+
             for worksheet in workbook.worksheets:
 
                 batch = []
+
                 row_start = 1
 
                 for row_number, row in enumerate(
                     worksheet.iter_rows(values_only=True),
                     start=1,
                 ):
+
                     if row_number > self.max_rows:
+
                         logger.warning(
-                            "Maximum row limit reached in sheet %s",
+                            "Maximum row limit reached in sheet %s.",
                             worksheet.title,
                         )
+
                         break
 
                     values = [
@@ -352,12 +451,13 @@ class DocumentParser:
                         for value in row[:self.max_columns]
                     ]
 
-                    if not any(value != "" for value in values):
+                    if not any(values):
                         continue
 
                     batch.append(values)
 
                     if len(batch) >= self.batch_size:
+
                         content_blocks.append(
                             self._create_spreadsheet_block(
                                 worksheet.title,
@@ -368,9 +468,11 @@ class DocumentParser:
                         )
 
                         row_start = row_number + 1
+
                         batch = []
 
                 if batch:
+
                     content_blocks.append(
                         self._create_spreadsheet_block(
                             worksheet.title,
@@ -380,24 +482,39 @@ class DocumentParser:
                         )
                     )
 
+            return {
+
+                "total_pages": None,
+
+                "content_blocks": content_blocks,
+
+            }
+
+        except Exception as exc:
+
+            raise RuntimeError(
+                f"Unable to read XLSX: {path.name}"
+            ) from exc
+
         finally:
-            workbook.close()
 
-        return {
-            "total_pages": None,
-            "content_blocks": content_blocks,
-        }
+            if workbook is not None:
+                workbook.close()
 
-    # ---------------------------------------------------------
+    # =====================================================
     # CSV PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_csv(self, path: Path) -> dict[str, Any]:
+    def _parse_csv(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
         """Read CSV records incrementally."""
 
         content_blocks = []
 
         try:
+
             with path.open(
                 "r",
                 encoding="utf-8-sig",
@@ -407,28 +524,35 @@ class DocumentParser:
                 reader = csv.reader(file)
 
                 batch = []
+
                 row_start = 1
 
-                for row_number, row in enumerate(reader, start=1):
+                for row_number, row in enumerate(
+                    reader,
+                    start=1,
+                ):
 
                     if row_number > self.max_rows:
+
                         logger.warning(
                             "Maximum CSV row limit reached: %s",
                             path.name,
                         )
+
                         break
 
-                    row = [
+                    values = [
                         value.strip()
                         for value in row[:self.max_columns]
                     ]
 
-                    if not any(row):
+                    if not any(values):
                         continue
 
-                    batch.append(row)
+                    batch.append(values)
 
                     if len(batch) >= self.batch_size:
+
                         content_blocks.append(
                             self._create_spreadsheet_block(
                                 "CSV",
@@ -439,9 +563,11 @@ class DocumentParser:
                         )
 
                         row_start = row_number + 1
+
                         batch = []
 
                 if batch:
+
                     content_blocks.append(
                         self._create_spreadsheet_block(
                             "CSV",
@@ -452,25 +578,39 @@ class DocumentParser:
                     )
 
         except UnicodeDecodeError as exc:
+
             raise ValueError(
                 f"Unable to decode CSV file: {path.name}"
             ) from exc
 
+        except OSError as exc:
+
+            raise RuntimeError(
+                f"Unable to read CSV file: {path.name}"
+            ) from exc
+
         return {
+
             "total_pages": None,
+
             "content_blocks": content_blocks,
+
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # TXT AND MARKDOWN PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
-    def _parse_text(self, path: Path) -> dict[str, Any]:
+    def _parse_text(
+        self,
+        path: Path,
+    ) -> dict[str, Any]:
         """Extract plain text and Markdown content."""
 
         content_blocks = []
 
         try:
+
             with path.open(
                 "r",
                 encoding="utf-8-sig",
@@ -479,37 +619,58 @@ class DocumentParser:
                 chunk_index = 0
 
                 while True:
-                    text = file.read(10000)
+
+                    text = file.read(
+                        self.text_chunk_size
+                    )
 
                     if not text:
                         break
 
                     if text.strip():
+
                         content_blocks.append({
+
                             "content_type": "text",
+
                             "text": text,
+
                             "chunk_index": chunk_index,
+
                             "source": path.name,
+
                         })
 
                     chunk_index += 1
 
         except UnicodeDecodeError as exc:
+
             raise ValueError(
                 f"Unable to decode text file: {path.name}"
             ) from exc
 
+        except OSError as exc:
+
+            raise RuntimeError(
+                f"Unable to read text file: {path.name}"
+            ) from exc
+
         return {
+
             "total_pages": None,
+
             "content_blocks": content_blocks,
+
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # SHARED UTILITIES
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
-    def _clean_value(value: Any) -> str:
+    def _clean_value(
+        value: Any,
+    ) -> str:
         """Convert spreadsheet values into readable strings."""
 
         if value is None:
@@ -518,18 +679,23 @@ class DocumentParser:
         return str(value).strip()
 
     @staticmethod
-    def _table_to_text(rows: list[list[Any]]) -> str:
+    def _table_to_text(
+        rows: list[list[Any]],
+    ) -> str:
         """Convert table rows into readable text."""
 
         lines = []
 
         for row in rows:
+
             cleaned_row = [
                 str(value).strip() if value is not None else ""
                 for value in row
             ]
 
-            lines.append(" | ".join(cleaned_row))
+            lines.append(
+                " | ".join(cleaned_row)
+            )
 
         return "\n".join(lines)
 
@@ -543,11 +709,26 @@ class DocumentParser:
         """Create a standardized spreadsheet content block."""
 
         return {
+
             "content_type": "table",
+
             "text": self._table_to_text(rows),
+
             "data": rows,
+
             "sheet_name": sheet_name,
+
             "row_start": row_start,
+
             "row_end": row_start + len(rows) - 1,
+
             "source": filename,
+
         }
+
+
+# =========================================================
+# SHARED PARSER INSTANCE
+# =========================================================
+
+document_parser = DocumentParser()

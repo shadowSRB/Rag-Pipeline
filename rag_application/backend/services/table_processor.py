@@ -3,28 +3,29 @@
 Knowly - Table Processor
 
 Responsibilities:
-- Extract tables from supported document formats.
-- Normalize table rows and columns.
-- Preserve table structure.
-- Generate readable text representations.
-- Preserve document and page references.
-- Save extracted table data as JSON.
-- Prepare tables for downstream embedding and retrieval.
+    - Extract tables from supported document formats.
+    - Normalize table rows and columns.
+    - Preserve table structure.
+    - Generate readable text representations.
+    - Preserve document and page references.
+    - Save extracted table data as JSON.
+    - Prepare tables for downstream embedding and retrieval.
 
 Supported formats:
-- PDF
-- DOCX
-- PPTX
-- XLSX
-- CSV
+    PDF, DOCX, PPTX, XLSX, CSV
 
-This module does not generate embeddings or interpret
-missing numerical values.
+Important:
+    This module extracts and structures table data.
+    It does not generate embeddings.
+    It does not interpret missing numerical values.
 """
+
+from __future__ import annotations
 
 import csv
 import json
 import logging
+import re
 
 from pathlib import Path
 from typing import Any
@@ -32,9 +33,17 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+# =========================================================
+# CUSTOM EXCEPTION
+# =========================================================
+
 class TableProcessingError(Exception):
     """Raised when table processing fails."""
 
+
+# =========================================================
+# TABLE PROCESSOR
+# =========================================================
 
 class TableProcessor:
     """Extract and process structured document tables."""
@@ -54,8 +63,20 @@ class TableProcessor:
         max_columns: int = 200,
     ) -> None:
 
+        if max_rows <= 0:
+            raise ValueError(
+                "max_rows must be greater than zero."
+            )
+
+        if max_columns <= 0:
+            raise ValueError(
+                "max_columns must be greater than zero."
+            )
+
         self.output_dir = Path(output_dir)
+
         self.max_rows = max_rows
+
         self.max_columns = max_columns
 
         self.output_dir.mkdir(
@@ -63,15 +84,15 @@ class TableProcessor:
             exist_ok=True,
         )
 
-    # ---------------------------------------------------------
+    # =====================================================
     # VALIDATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def _validate_file(
         self,
         file_path: str | Path,
     ) -> Path:
-        """Validate input document."""
+        """Validate an input document."""
 
         path = Path(file_path)
 
@@ -97,12 +118,14 @@ class TableProcessor:
 
         return path
 
-    # ---------------------------------------------------------
+    # =====================================================
     # DATA NORMALIZATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
-    def _clean_value(value: Any) -> str:
+    def _clean_value(
+        value: Any,
+    ) -> str:
         """Convert values into normalized strings."""
 
         if value is None:
@@ -121,27 +144,27 @@ class TableProcessor:
         for row in rows[:self.max_rows]:
 
             if hasattr(row, "cells"):
+
                 values = [
                     self._clean_value(cell.text)
-                    for cell in row.cells
+                    for cell in row.cells[:self.max_columns]
                 ]
 
             else:
+
                 values = [
                     self._clean_value(value)
                     for value in list(row)[:self.max_columns]
                 ]
 
-            values = values[:self.max_columns]
-
-            if any(value for value in values):
+            if any(values):
                 normalized.append(values)
 
         return normalized
 
-    # ---------------------------------------------------------
+    # =====================================================
     # TABLE TEXT CONVERSION
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
     def table_to_text(
@@ -160,17 +183,24 @@ class TableProcessor:
 
         lines = []
 
-        for row_index, row in enumerate(rows[1:], start=1):
+        for row_index, row in enumerate(
+            rows[1:],
+            start=1,
+        ):
 
             values = []
 
             for column_index, value in enumerate(row):
 
                 if column_index < len(headers):
-                    header = headers[column_index] or (
-                        f"Column {column_index + 1}"
+
+                    header = (
+                        headers[column_index]
+                        or f"Column {column_index + 1}"
                     )
+
                 else:
+
                     header = f"Column {column_index + 1}"
 
                 values.append(
@@ -178,15 +208,25 @@ class TableProcessor:
                 )
 
             if values:
+
                 lines.append(
-                    f"Row {row_index}: " + "; ".join(values)
+                    f"Row {row_index}: "
+                    + "; ".join(values)
                 )
+
+        # Handle a table containing only a header row.
+        if not lines and headers:
+
+            return "Table columns: " + ", ".join(
+                header or f"Column {index + 1}"
+                for index, header in enumerate(headers)
+            )
 
         return "\n".join(lines)
 
-    # ---------------------------------------------------------
+    # =====================================================
     # TABLE METADATA
-    # ---------------------------------------------------------
+    # =====================================================
 
     def _create_table_record(
         self,
@@ -204,27 +244,41 @@ class TableProcessor:
         headers = rows[0] if rows else []
 
         return {
+
             "document_id": document_id,
+
             "filename": filename,
+
             "table_index": table_index,
+
             "content_type": "table",
+
             "source_type": content_type,
+
             "page_number": page_number,
+
             "slide_number": slide_number,
+
             "sheet_name": sheet_name,
+
             "headers": headers,
+
             "rows": rows,
+
             "row_count": len(rows),
+
             "column_count": max(
                 (len(row) for row in rows),
                 default=0,
             ),
+
             "text": self.table_to_text(rows),
+
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # PDF TABLE EXTRACTION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def extract_pdf_tables(
         self,
@@ -240,18 +294,22 @@ class TableProcessor:
         tables = []
 
         try:
+
             with fitz.open(path) as document:
 
                 for page_index, page in enumerate(document):
 
+                    page_number = page_index + 1
+
                     if not hasattr(page, "find_tables"):
-                        logger.warning(
-                            "PyMuPDF table extraction unavailable. "
-                            "Upgrade PyMuPDF."
+
+                        raise TableProcessingError(
+                            "PDF table extraction requires a "
+                            "PyMuPDF version supporting find_tables()."
                         )
-                        break
 
                     try:
+
                         detected_tables = page.find_tables()
 
                         for table_index, table in enumerate(
@@ -273,27 +331,32 @@ class TableProcessor:
                                     filename=path.name,
                                     table_index=table_index,
                                     content_type="pdf",
-                                    page_number=page_index + 1,
+                                    page_number=page_number,
                                     document_id=document_id,
                                 )
                             )
 
                     except Exception:
+
                         logger.exception(
-                            "PDF table extraction failed on page %d",
-                            page_index + 1,
+                            "PDF table extraction failed on page %d.",
+                            page_number,
                         )
 
+        except TableProcessingError:
+            raise
+
         except Exception as exc:
+
             raise TableProcessingError(
                 f"Unable to extract PDF tables: {path.name}"
             ) from exc
 
         return tables
 
-    # ---------------------------------------------------------
+    # =====================================================
     # DOCX TABLE EXTRACTION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def extract_docx_tables(
         self,
@@ -307,11 +370,14 @@ class TableProcessor:
         path = self._validate_file(file_path)
 
         try:
+
             document = Document(path)
 
             tables = []
 
-            for table_index, table in enumerate(document.tables):
+            for table_index, table in enumerate(
+                document.tables
+            ):
 
                 rows = self._normalize_rows(
                     table.rows
@@ -333,13 +399,14 @@ class TableProcessor:
             return tables
 
         except Exception as exc:
+
             raise TableProcessingError(
                 f"Unable to extract DOCX tables: {path.name}"
             ) from exc
 
-    # ---------------------------------------------------------
+    # =====================================================
     # PPTX TABLE EXTRACTION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def extract_pptx_tables(
         self,
@@ -353,9 +420,11 @@ class TableProcessor:
         path = self._validate_file(file_path)
 
         try:
+
             presentation = Presentation(path)
 
             tables = []
+
             table_index = 0
 
             for slide_index, slide in enumerate(
@@ -390,13 +459,14 @@ class TableProcessor:
             return tables
 
         except Exception as exc:
+
             raise TableProcessingError(
                 f"Unable to extract PPTX tables: {path.name}"
             ) from exc
 
-    # ---------------------------------------------------------
+    # =====================================================
     # XLSX TABLE EXTRACTION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def extract_xlsx_tables(
         self,
@@ -410,9 +480,11 @@ class TableProcessor:
         path = self._validate_file(file_path)
 
         workbook = None
+
         tables = []
 
         try:
+
             workbook = load_workbook(
                 filename=path,
                 read_only=True,
@@ -430,10 +502,12 @@ class TableProcessor:
                 ):
 
                     if len(rows) >= self.max_rows:
+
                         logger.warning(
-                            "Maximum row limit reached in sheet %s",
+                            "Maximum row limit reached in sheet %s.",
                             worksheet.title,
                         )
+
                         break
 
                     normalized_row = [
@@ -463,17 +537,19 @@ class TableProcessor:
             return tables
 
         except Exception as exc:
+
             raise TableProcessingError(
                 f"Unable to extract XLSX tables: {path.name}"
             ) from exc
 
         finally:
+
             if workbook is not None:
                 workbook.close()
 
-    # ---------------------------------------------------------
+    # =====================================================
     # CSV TABLE EXTRACTION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def extract_csv_tables(
         self,
@@ -487,6 +563,7 @@ class TableProcessor:
         rows = []
 
         try:
+
             with path.open(
                 "r",
                 encoding="utf-8-sig",
@@ -498,10 +575,12 @@ class TableProcessor:
                 for row in reader:
 
                     if len(rows) >= self.max_rows:
+
                         logger.warning(
                             "CSV row limit reached: %s",
                             path.name,
                         )
+
                         break
 
                     normalized_row = [
@@ -526,18 +605,49 @@ class TableProcessor:
             ]
 
         except UnicodeDecodeError as exc:
+
             raise TableProcessingError(
                 f"Unable to decode CSV: {path.name}"
             ) from exc
 
         except OSError as exc:
+
             raise TableProcessingError(
                 f"Unable to read CSV: {path.name}"
             ) from exc
 
-    # ---------------------------------------------------------
+    # =====================================================
+    # JSON OUTPUT
+    # =====================================================
+
+    def _get_output_path(
+        self,
+        path: Path,
+        document_id: str | None,
+    ) -> Path:
+        """Generate a collision-resistant JSON output filename."""
+
+        if document_id:
+
+            safe_document_id = re.sub(
+                r"[^a-zA-Z0-9_-]",
+                "_",
+                str(document_id),
+            )
+
+            suffix = safe_document_id[:80]
+
+        else:
+
+            suffix = "tables"
+
+        return self.output_dir / (
+            f"{path.stem}_{suffix}_tables.json"
+        )
+
+    # =====================================================
     # MAIN PROCESSOR
-    # ---------------------------------------------------------
+    # =====================================================
 
     def process_document(
         self,
@@ -552,14 +662,21 @@ class TableProcessor:
         extension = path.suffix.lower()
 
         extractors = {
+
             ".pdf": self.extract_pdf_tables,
+
             ".docx": self.extract_docx_tables,
+
             ".pptx": self.extract_pptx_tables,
+
             ".xlsx": self.extract_xlsx_tables,
+
             ".csv": self.extract_csv_tables,
+
         }
 
         try:
+
             tables = extractors[extension](
                 path,
                 document_id=document_id,
@@ -569,12 +686,9 @@ class TableProcessor:
 
             if save_json and tables:
 
-                output_filename = (
-                    f"{path.stem}_tables.json"
-                )
-
-                output_path = (
-                    self.output_dir / output_filename
+                output_path = self._get_output_path(
+                    path,
+                    document_id,
                 )
 
                 with output_path.open(
@@ -590,22 +704,29 @@ class TableProcessor:
                     )
 
             logger.info(
-                "Processed %d tables from %s",
+                "Processed %d tables from %s.",
                 len(tables),
                 path.name,
             )
 
             return {
+
                 "filename": path.name,
+
                 "document_id": document_id,
+
                 "total_tables": len(tables),
+
                 "tables": tables,
+
                 "output_path": (
                     str(output_path)
                     if output_path
                     else None
                 ),
+
                 "status": "success",
+
             }
 
         except Exception as exc:
@@ -616,9 +737,13 @@ class TableProcessor:
             )
 
             raise TableProcessingError(
-                f"Failed to process tables from {path.name}: {exc}"
+                f"Failed to process tables from "
+                f"{path.name}: {exc}"
             ) from exc
 
 
-# Shared table processor instance.
+# =========================================================
+# SHARED TABLE PROCESSOR INSTANCE
+# =========================================================
+
 table_processor = TableProcessor()

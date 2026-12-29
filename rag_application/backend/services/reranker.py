@@ -2,23 +2,13 @@
 """
 Knowly - Document Reranking Service
 
-Responsibilities:
-- Rerank retrieved document chunks.
-- Calculate question-content relevance.
-- Remove duplicate results.
-- Preserve source metadata.
-- Return the most relevant chunks.
-- Support configurable top-K selection.
-
-Initial implementation:
-Lightweight lexical relevance scoring.
-
-No local ML model is loaded.
-No fake AI inference is performed.
+Combines semantic vector relevance and lexical relevance.
+Preserves retrieved chunks and source metadata.
 """
 
+from __future__ import annotations
+
 import logging
-import math
 import re
 
 from collections import Counter
@@ -33,7 +23,7 @@ class RerankerError(Exception):
 
 
 class Reranker:
-    """Rank retrieved document chunks by relevance."""
+    """Rank retrieved chunks using vector and lexical relevance."""
 
     DEFAULT_TOP_K = 5
 
@@ -54,7 +44,6 @@ class Reranker:
         top_k: int = DEFAULT_TOP_K,
         min_score: float = 0.0,
     ) -> None:
-
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero.")
 
@@ -64,105 +53,58 @@ class Reranker:
         self.top_k = top_k
         self.min_score = min_score
 
-    # ---------------------------------------------------------
-    # TEXT NORMALIZATION
-    # ---------------------------------------------------------
-
     @classmethod
     def _tokenize(cls, text: str) -> list[str]:
-        """Convert text into normalized searchable tokens."""
-
-        tokens = re.findall(
-            r"\b[a-zA-Z0-9]+\b",
-            text.lower(),
-        )
-
+        tokens = re.findall(r"\b[a-zA-Z0-9]+\b", text.lower())
         return [
-            token
-            for token in tokens
+            token for token in tokens
             if token not in cls.STOP_WORDS
         ]
-
-    # ---------------------------------------------------------
-    # RELEVANCE SCORING
-    # ---------------------------------------------------------
 
     def _calculate_score(
         self,
         query: str,
         document_text: str,
     ) -> float:
-        """
-        Calculate lightweight lexical relevance.
-
-        Scoring considers:
-        - Query term overlap.
-        - Term frequency.
-        - Coverage of query terms.
-        - Phrase matching.
-
-        This is a lexical baseline, not semantic similarity.
-        """
-
         query_tokens = self._tokenize(query)
-
         document_tokens = self._tokenize(document_text)
 
         if not query_tokens or not document_tokens:
             return 0.0
 
-        query_frequency = Counter(query_tokens)
+        query_terms = set(query_tokens)
         document_frequency = Counter(document_tokens)
 
-        unique_query_tokens = set(query_tokens)
-
-        matched_tokens = (
-            unique_query_tokens & set(document_frequency)
+        matched_terms = query_terms.intersection(
+            document_frequency
         )
 
-        if not matched_tokens:
+        coverage = len(matched_terms) / len(query_terms)
+
+        if not matched_terms:
             return 0.0
 
-        # Query coverage.
-        coverage = (
-            len(matched_tokens)
-            / len(unique_query_tokens)
-        )
+        term_frequency = sum(
+            min(document_frequency[token], 3) / 3
+            for token in matched_terms
+        ) / len(query_terms)
 
-        # Weighted term frequency.
-        term_score = sum(
-            min(document_frequency[token], 3)
-            / 3
-            for token in matched_tokens
-        )
-
-        term_score /= len(unique_query_tokens)
-
-        # Small bonus for matching the complete query phrase.
         phrase_bonus = (
             0.15
-            if query.lower().strip() in document_text.lower()
+            if query.strip().lower() in document_text.lower()
             else 0.0
         )
 
         score = (
             0.65 * coverage
-            + 0.35 * term_score
+            + 0.35 * term_frequency
             + phrase_bonus
         )
 
-        return round(score, 6)
-
-    # ---------------------------------------------------------
-    # DUPLICATE REMOVAL
-    # ---------------------------------------------------------
+        return min(round(score, 6), 1.0)
 
     @staticmethod
-    def _get_chunk_text(
-        chunk: dict[str, Any],
-    ) -> str:
-        """Retrieve text from a standardized chunk."""
-
+    def _get_chunk_text(chunk: dict[str, Any]) -> str:
         text = (
             chunk.get("text")
             or chunk.get("extracted_text")
@@ -172,27 +114,35 @@ class Reranker:
         return text.strip() if isinstance(text, str) else ""
 
     @staticmethod
+    def _get_vector_score(chunk: dict[str, Any]) -> float:
+        score = chunk.get("vector_score", 0.0)
+
+        try:
+            return float(score or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
     def _remove_duplicates(
         chunks: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Remove duplicate chunks using document and text identity."""
-
         unique_chunks = []
         seen = set()
 
         for chunk in chunks:
-
             text = Reranker._get_chunk_text(chunk)
 
             if not text:
                 continue
 
-            document_id = chunk.get("document_id")
-
-            filename = chunk.get("filename")
+            document_id = (
+                chunk.get("document_id")
+                or chunk.get("filename")
+                or "unknown"
+            )
 
             identity = (
-                document_id or filename or "unknown",
+                document_id,
                 text.casefold(),
             )
 
@@ -200,14 +150,9 @@ class Reranker:
                 continue
 
             seen.add(identity)
-
             unique_chunks.append(chunk)
 
         return unique_chunks
-
-    # ---------------------------------------------------------
-    # MAIN RERANKING
-    # ---------------------------------------------------------
 
     def rerank(
         self,
@@ -215,14 +160,6 @@ class Reranker:
         retrieved_chunks: list[dict[str, Any]],
         top_k: int | None = None,
     ) -> list[dict[str, Any]]:
-        """
-        Rerank retrieved chunks.
-
-        Returns the most relevant chunks with an additional
-        relevance_score field.
-
-        Original metadata is preserved.
-        """
 
         if not isinstance(query, str) or not query.strip():
             raise ValueError("Query cannot be empty.")
@@ -230,10 +167,7 @@ class Reranker:
         if not retrieved_chunks:
             return []
 
-        if not all(
-            isinstance(chunk, dict)
-            for chunk in retrieved_chunks
-        ):
+        if not all(isinstance(chunk, dict) for chunk in retrieved_chunks):
             raise RerankerError(
                 "Retrieved chunks must be dictionaries."
             )
@@ -254,42 +188,48 @@ class Reranker:
         scored_chunks = []
 
         for chunk in unique_chunks:
-
             text = self._get_chunk_text(chunk)
 
-            score = self._calculate_score(
+            lexical_score = self._calculate_score(
                 query,
                 text,
             )
 
-            if score < self.min_score:
-                continue
+            vector_score = self._get_vector_score(chunk)
+
+            # Vector similarity remains the primary signal.
+            # Lexical matching provides an additional ranking signal.
+            combined_score = (
+                0.75 * vector_score
+                + 0.25 * lexical_score
+            )
 
             ranked_chunk = dict(chunk)
 
-            ranked_chunk["relevance_score"] = score
+            ranked_chunk["vector_score"] = vector_score
+            ranked_chunk["relevance_score"] = lexical_score
+            ranked_chunk["combined_score"] = round(
+                combined_score,
+                6,
+            )
 
             scored_chunks.append(ranked_chunk)
 
-        # Higher relevance scores come first.
         scored_chunks.sort(
-            key=lambda item: item["relevance_score"],
+            key=lambda item: item["combined_score"],
             reverse=True,
         )
 
         results = scored_chunks[:selected_top_k]
 
         logger.info(
-            "Reranked %d chunks into %d results.",
+            "Reranking completed: received=%d, unique=%d, returned=%d",
+            len(retrieved_chunks),
             len(unique_chunks),
             len(results),
         )
 
         return results
-
-    # ---------------------------------------------------------
-    # BATCH RERANKING
-    # ---------------------------------------------------------
 
     def rerank_batch(
         self,
@@ -297,7 +237,6 @@ class Reranker:
         retrieved_results: list[list[dict[str, Any]]],
         top_k: int | None = None,
     ) -> list[list[dict[str, Any]]]:
-        """Rerank results for multiple queries."""
 
         if len(queries) != len(retrieved_results):
             raise ValueError(
@@ -306,17 +245,9 @@ class Reranker:
             )
 
         return [
-            self.rerank(
-                query=query,
-                retrieved_chunks=chunks,
-                top_k=top_k,
-            )
-            for query, chunks in zip(
-                queries,
-                retrieved_results,
-            )
+            self.rerank(query, chunks, top_k)
+            for query, chunks in zip(queries, retrieved_results)
         ]
 
 
-# Shared reranker instance.
 reranker = Reranker()

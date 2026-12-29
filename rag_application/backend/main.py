@@ -4,20 +4,22 @@ Knowly - Main Application
 
 FastAPI backend for the multimodal RAG document assistant.
 
-Services:
-- NVIDIA Nemotron: Local multimodal embeddings
-- Google Gemini: Image understanding
-- Groq: Answer generation
-- Qdrant: Local vector database
+Architecture:
+    Cloudflare Workers AI BGE-M3 -> Text embeddings
+    Google Gemini                -> Image understanding
+    Groq                          -> Answer generation
+    Zilliz Cloud                  -> Vector database
 
 Endpoints:
-GET    /
-GET    /health
-POST   /upload
-POST   /ask
-GET    /documents
-DELETE /documents/{document_id}
+    GET    /
+    GET    /health
+    POST   /upload
+    POST   /ask
+    GET    /documents
+    DELETE /documents/{document_id}
 """
+
+from __future__ import annotations
 
 import logging
 import uuid
@@ -27,8 +29,8 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.utils.config import settings
@@ -65,7 +67,8 @@ logger = logging.getLogger("knowly")
 # APPLICATION STATE
 # =========================================================
 
-# In-memory registry for documents uploaded during this session.
+# Session-level registry.
+# This registry resets when the backend restarts.
 documents_registry: dict[str, dict] = {}
 
 
@@ -106,8 +109,12 @@ async def lifespan(app: FastAPI):
     settings.validate()
     settings.create_directories()
 
-    if hasattr(retrieval_service, "set_vector_store"):
-        retrieval_service.set_vector_store(vector_store)
+    retrieval_service.set_vector_store(vector_store)
+
+    logger.info("Vector database configured: Zilliz Cloud")
+    logger.info("Embedding provider configured: Cloudflare Workers AI")
+    logger.info("Vision provider configured: Google Gemini")
+    logger.info("Generation provider configured: Groq")
 
     logger.info("Knowly backend started successfully.")
 
@@ -116,9 +123,9 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down Knowly backend...")
 
     try:
-        vector_store.close()
+        await run_in_threadpool(vector_store.close)
     except Exception:
-        logger.exception("Error closing vector store.")
+        logger.exception("Error closing Zilliz vector store.")
 
     try:
         await vision_service.close()
@@ -163,6 +170,12 @@ app.add_middleware(
 # HELPER FUNCTIONS
 # =========================================================
 
+def get_collection_name() -> str:
+    """Return the configured Zilliz collection name."""
+
+    return settings.ZILLIZ_COLLECTION
+
+
 def get_file_type(filename: str) -> str:
     """Return file extension without the dot."""
 
@@ -189,6 +202,18 @@ def validate_filename(filename: Optional[str]) -> str:
     return extension
 
 
+def update_document_status(
+    document_id: str,
+    **updates,
+) -> None:
+    """Safely update an existing registry entry."""
+
+    record = documents_registry.get(document_id)
+
+    if record is not None:
+        record.update(updates)
+
+
 # =========================================================
 # ROOT ENDPOINT
 # =========================================================
@@ -203,6 +228,12 @@ async def root():
         "message": "Knowly API is running.",
         "documentation": "/docs",
         "health": "/health",
+        "architecture": {
+            "embeddings": "Cloudflare Workers AI BGE-M3",
+            "vector_database": "Zilliz Cloud",
+            "vision": "Google Gemini",
+            "generation": "Groq",
+        },
     }
 
 
@@ -214,50 +245,75 @@ async def root():
 async def health_check():
     """Check application and service configuration."""
 
+    health = {
+        "status": "healthy",
+        "application": settings.APP_NAME,
+        "vector_database": {
+            "provider": "Zilliz Cloud",
+            "connected": False,
+            "collection": get_collection_name(),
+        },
+        "embedding_service": {
+            "provider": "Cloudflare Workers AI",
+            "configured": False,
+        },
+        "vision_service": {
+            "provider": "Google Gemini",
+            "model": settings.VISION_MODEL,
+            "configured": bool(
+                settings.VISION_API_URL
+                and settings.VISION_API_KEY
+                and settings.VISION_MODEL
+            ),
+        },
+        "generation_service": {
+            "provider": "Groq",
+            "model": settings.GROQ_MODEL,
+            "configured": bool(settings.GROQ_API_KEY),
+        },
+    }
+
     try:
         collection_info = await run_in_threadpool(
             vector_store.get_collection_info,
-            vector_store.MULTIMODAL_COLLECTION,
+            get_collection_name(),
         )
 
+        health["vector_database"]["connected"] = True
+        health["vector_database"]["collection_info"] = (
+            collection_info
+            if collection_info
+            else "not_created_yet"
+        )
+
+    except Exception as exc:
+        logger.exception("Zilliz health check failed.")
+        health["vector_database"]["error"] = str(exc)
+        health["status"] = "degraded"
+
+    try:
         embedding_status = (
             await multimodal_embedding_service.health_check()
         )
 
-        return {
-            "status": "healthy",
-            "application": settings.APP_NAME,
-            "vector_database": "connected",
-            "multimodal_collection": (
-                collection_info
-                if collection_info
-                else "not_created_yet"
-            ),
-            "embedding_service": embedding_status,
-            "vision_service": {
-                "provider": "Google Gemini",
-                "model": settings.VISION_MODEL,
-                "configured": bool(
-                    settings.VISION_API_URL
-                    and settings.VISION_API_KEY
-                    and settings.VISION_MODEL
-                ),
-            },
-            "generation_service": {
-                "provider": "Groq",
-                "model": settings.GROQ_MODEL,
-                "configured": bool(settings.GROQ_API_KEY),
-            },
-        }
+        health["embedding_service"] = embedding_status
+
+        if not embedding_status.get("configured", False):
+            health["status"] = "degraded"
 
     except Exception as exc:
-        logger.exception("Health check failed.")
+        logger.exception("Embedding health check failed.")
 
-        return {
-            "status": "degraded",
-            "application": settings.APP_NAME,
-            "error": str(exc),
-        }
+        health["embedding_service"]["error"] = str(exc)
+        health["status"] = "degraded"
+
+    if not health["vision_service"]["configured"]:
+        health["status"] = "degraded"
+
+    if not health["generation_service"]["configured"]:
+        health["status"] = "degraded"
+
+    return health
 
 
 # =========================================================
@@ -269,27 +325,43 @@ async def upload_document(
     file: UploadFile = File(...),
 ):
     """
-    Upload, parse, embed, and index a document.
+    Upload, parse, embed and index a document.
 
-    The document is registered immediately after saving.
-    Its status is updated as ingestion progresses.
+    Processing:
+        Upload
+          -> Document parsing
+          -> Table extraction
+          -> Image and chart extraction
+          -> Gemini visual analysis
+          -> Cloudflare BGE-M3 embeddings
+          -> Zilliz indexing
     """
+
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required.",
+        )
 
     extension = validate_filename(file.filename)
 
     document_id = str(uuid.uuid4())
+
     safe_filename = f"{document_id}{extension}"
     file_path = settings.UPLOAD_DIR / safe_filename
 
     total_size = 0
     document_registered = False
+    ingestion_started = False
 
     try:
+
         # STEP 1: SAVE UPLOADED FILE
 
         with file_path.open("wb") as destination:
 
             while True:
+
                 chunk = await file.read(1024 * 1024)
 
                 if not chunk:
@@ -298,6 +370,7 @@ async def upload_document(
                 total_size += len(chunk)
 
                 if total_size > settings.MAX_UPLOAD_SIZE_BYTES:
+
                     raise HTTPException(
                         status_code=413,
                         detail=(
@@ -314,7 +387,7 @@ async def upload_document(
                 detail="Uploaded file is empty.",
             )
 
-        # STEP 2: REGISTER DOCUMENT IMMEDIATELY
+        # STEP 2: REGISTER DOCUMENT
 
         document_record = {
             "document_id": document_id,
@@ -325,6 +398,7 @@ async def upload_document(
             "status": "processing",
             "indexing_status": "processing",
             "indexed_chunks": 0,
+            "total_chunks": 0,
             "error": None,
         }
 
@@ -337,12 +411,9 @@ async def upload_document(
             document_id,
         )
 
-        logger.info(
-            "Processing uploaded document: %s",
-            file.filename,
-        )
+        # STEP 3: RUN INGESTION IN A WORKER THREAD
 
-        # STEP 3: RUN DOCUMENT INGESTION
+        ingestion_started = True
 
         result = await run_in_threadpool(
             ingestion_service.ingest_document,
@@ -350,30 +421,41 @@ async def upload_document(
             document_id,
         )
 
+        if not isinstance(result, dict):
+            raise RuntimeError(
+                "Ingestion service returned an invalid response."
+            )
+
         # STEP 4: UPDATE DOCUMENT STATUS
 
-        final_status = result.get("status", "success")
+        final_status = result.get("status", "failed")
+
         indexing_status = result.get(
             "indexing_status",
-            "pending",
+            "failed",
         )
+
+        metadata = result.get("metadata", {})
+
+        if not isinstance(metadata, dict):
+            metadata = {}
 
         document_record.update({
             "status": final_status,
             "indexing_status": indexing_status,
             "indexed_chunks": result.get("indexed_chunks", 0),
-            "total_chunks": result.get(
-                "metadata", {}
-            ).get("total_chunks", 0),
-            "total_pages": result.get(
-                "metadata", {}
-            ).get("total_pages"),
-            "error": None,
+            "total_chunks": metadata.get("total_text_chunks", 0),
+            "total_pages": metadata.get("total_pages"),
+            "error": (
+                None
+                if final_status == "success"
+                else result.get("message")
+            ),
         })
 
         logger.info(
-            "Document processing finished: %s | Status: %s | "
-            "Indexed chunks: %s",
+            "Document processing finished: %s | "
+            "Status: %s | Indexed chunks: %s",
             file.filename,
             indexing_status,
             result.get("indexed_chunks", 0),
@@ -382,10 +464,10 @@ async def upload_document(
         # STEP 5: RETURN RESULT
 
         return {
-            "success": True,
+            "success": final_status == "success",
             "message": result.get(
                 "message",
-                "Document uploaded and processed successfully.",
+                "Document processing completed.",
             ),
             "document": {
                 "document_id": document_id,
@@ -404,29 +486,52 @@ async def upload_document(
         }
 
     except HTTPException:
+
         if document_registered:
-            documents_registry[document_id].update({
-                "status": "failed",
-                "indexing_status": "failed",
-                "error": "Upload request was rejected.",
-            })
+            update_document_status(
+                document_id,
+                status="failed",
+                indexing_status="failed",
+                error="Upload request was rejected.",
+            )
+
         else:
             file_path.unlink(missing_ok=True)
 
         raise
 
     except Exception as exc:
+
         logger.exception(
             "Document upload or processing failed: %s",
             file.filename,
         )
 
+        # If ingestion failed after indexing some batches,
+        # attempt to remove any partially indexed vectors.
+        if ingestion_started:
+
+            try:
+                await run_in_threadpool(
+                    vector_store.delete_document,
+                    document_id,
+                    get_collection_name(),
+                )
+
+            except Exception:
+                logger.exception(
+                    "Could not clean up partially indexed vectors: %s",
+                    document_id,
+                )
+
         if document_registered:
-            documents_registry[document_id].update({
-                "status": "failed",
-                "indexing_status": "failed",
-                "error": str(exc),
-            })
+            update_document_status(
+                document_id,
+                status="failed",
+                indexing_status="failed",
+                error=str(exc),
+            )
+
         else:
             file_path.unlink(missing_ok=True)
 
@@ -450,10 +555,10 @@ async def ask_question(request: AskRequest):
 
     Flow:
         Question
-          -> Query embedding
-          -> Qdrant retrieval
+          -> Cloudflare query embedding
+          -> Zilliz semantic retrieval
           -> Reranking
-          -> Groq generation
+          -> Groq answer generation
           -> Answer with sources
     """
 
@@ -466,7 +571,10 @@ async def ask_question(request: AskRequest):
         )
 
     try:
-        logger.info("Received question: %s", question)
+
+        logger.info("Received question.")
+
+        # STEP 1: RETRIEVE RELEVANT DOCUMENT CHUNKS
 
         retrieval_result = await retrieval_service.search_text(
             query=question,
@@ -474,13 +582,30 @@ async def ask_question(request: AskRequest):
             document_id=request.document_id,
         )
 
+        if not isinstance(retrieval_result, dict):
+            raise RuntimeError(
+                "Retrieval service returned an invalid response."
+            )
+
         retrieved_chunks = retrieval_result.get("results", [])
+
+        if not isinstance(retrieved_chunks, list):
+            retrieved_chunks = []
+
+        # STEP 2: GENERATE ANSWER USING GROQ
 
         answer_result = await generation_service.generate_answer(
             question=question,
             retrieved_chunks=retrieved_chunks,
             conversation_history=request.conversation_history,
         )
+
+        if not isinstance(answer_result, dict):
+            raise RuntimeError(
+                "Generation service returned an invalid response."
+            )
+
+        # STEP 3: RETURN ANSWER
 
         return {
             "success": True,
@@ -492,16 +617,24 @@ async def ask_question(request: AskRequest):
             "retrieval": {
                 "total_retrieved": retrieval_result.get(
                     "total_retrieved",
-                    0,
+                    len(retrieved_chunks),
                 ),
                 "total_results": retrieval_result.get(
                     "total_results",
                     len(retrieved_chunks),
                 ),
+                "collection": retrieval_result.get(
+                    "collection",
+                    get_collection_name(),
+                ),
             },
         }
 
+    except HTTPException:
+        raise
+
     except Exception as exc:
+
         logger.exception("Question answering failed.")
 
         raise HTTPException(
@@ -536,7 +669,7 @@ async def delete_document(document_id: str):
     """
     Delete a document's vectors and uploaded original file.
 
-    This does not delete the entire Qdrant collection.
+    This does not delete the entire Zilliz collection.
     """
 
     document = documents_registry.get(document_id)
@@ -554,15 +687,16 @@ async def delete_document(document_id: str):
         )
 
     try:
-        # Delete vectors from Qdrant.
+
+        # STEP 1: DELETE VECTORS FROM ZILLIZ
 
         await run_in_threadpool(
             vector_store.delete_document,
             document_id,
-            vector_store.MULTIMODAL_COLLECTION,
+            get_collection_name(),
         )
 
-        # Delete uploaded original file.
+        # STEP 2: DELETE UPLOADED ORIGINAL FILE
 
         file_path = (
             settings.UPLOAD_DIR
@@ -571,12 +705,11 @@ async def delete_document(document_id: str):
 
         file_path.unlink(missing_ok=True)
 
+        # STEP 3: REMOVE SESSION REGISTRY ENTRY
+
         documents_registry.pop(document_id, None)
 
-        logger.info(
-            "Deleted document: %s",
-            document_id,
-        )
+        logger.info("Deleted document: %s", document_id)
 
         return {
             "success": True,
@@ -585,7 +718,8 @@ async def delete_document(document_id: str):
         }
 
     except VectorStoreError as exc:
-        logger.exception("Vector deletion failed.")
+
+        logger.exception("Zilliz vector deletion failed.")
 
         raise HTTPException(
             status_code=500,
@@ -593,6 +727,7 @@ async def delete_document(document_id: str):
         ) from exc
 
     except Exception as exc:
+
         logger.exception("Document deletion failed.")
 
         raise HTTPException(
@@ -606,6 +741,7 @@ async def delete_document(document_id: str):
 # =========================================================
 
 if __name__ == "__main__":
+
     import uvicorn
 
     uvicorn.run(

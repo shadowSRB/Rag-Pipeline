@@ -1,70 +1,50 @@
 
 import os
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+import requests
 
-# Load environment variables
-load_dotenv()
+ACCOUNT_ID = "bf0906501e7c48524bc3886037e7cf05"
+API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN")
 
-API_KEY = os.getenv("VISION_API_KEY")
-MODEL = os.getenv("VISION_MODEL", "gemini-3.8-flash")
+MODEL = "@cf/baai/bge-m3"
 
-if not API_KEY:
-    raise ValueError("VISION_API_KEY is missing from .env")
+URL = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{MODEL}"
+
+headers = {
+    "Authorization": f"Bearer {API_TOKEN}",
+    "Content-Type": "application/json"
+}
+
+payload = {
+    "text": [
+        "Retrieval Augmented Generation combines information retrieval with language models.",
+        "Cloudflare Workers AI provides serverless AI inference."
+    ]
+}
 
 try:
-    print("Connecting to Gemini Vision API...")
-
-    client = genai.Client(api_key=API_KEY)
-
-    # ---------------------------------
-    # TEST 1: Text API
-    # ---------------------------------
-
-    print("\nTesting text generation...")
-
-    response = client.models.generate_content(
-        model=MODEL,
-        contents="Reply with: Gemini API is working!"
+    response = requests.post(
+        URL,
+        headers=headers,
+        json=payload,
+        timeout=120
     )
 
-    print("Text response:", response.text)
-    print("TEXT TEST: PASSED")
+    print("Status:", response.status_code)
 
-    # ---------------------------------
-    # TEST 2: Image understanding
-    # ---------------------------------
+    result = response.json()
+    print("Success:", result.get("success"))
 
-    image_path = "image.png"
+    if response.ok and result.get("success"):
+        embeddings = result["result"]["data"]
 
-    if os.path.exists(image_path):
-        print("\nTesting image understanding...")
-
-        with open(image_path, "rb") as f:
-            image_bytes = f.read()
-
-        image_part = types.Part.from_bytes(
-            data=image_bytes,
-            mime_type="image/png"
-        )
-
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=[
-                "Describe this image in detail.",
-                image_part
-            ]
-        )
-
-        print("Image description:", response.text)
-        print("IMAGE TEST: PASSED")
+        print("\nSUCCESS: BGE-M3 is working!")
+        print("Number of embeddings:", len(embeddings))
+        print("Embedding dimensions:", len(embeddings[0]))
+        print("First 5 values:", embeddings[0][:5])
 
     else:
-        print("\nImage test skipped: test_image.jpg not found")
-
-    print("\nALL AVAILABLE TESTS COMPLETED SUCCESSFULLY!")
+        print("\nMODEL INFERENCE FAILED")
+        print(result)
 
 except Exception as e:
-    print("\nGEMINI API TEST FAILED")
-    print("Error:", str(e))
+    print("ERROR:", str(e))

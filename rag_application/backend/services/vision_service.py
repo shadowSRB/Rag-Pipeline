@@ -5,15 +5,26 @@ Knowly - Gemini Vision Service
 Uses Google's native Gemini generateContent API.
 
 Responsibilities:
-- Validate uploaded images.
-- Encode images as Base64.
-- Analyze images, diagrams, charts and tables.
-- Return textual descriptions.
-- Support sequential analysis of multiple images.
+    - Validate uploaded images.
+    - Encode images as Base64.
+    - Analyze images, diagrams, charts and tables.
+    - Generate searchable textual descriptions.
+    - Support sequential analysis of multiple images.
 
-HTTP CLIENT DESIGN:
-A new AsyncClient is created and closed inside each request.
-This prevents HTTP connection reuse across different asyncio event loops.
+Architecture:
+    Original Image
+        |
+        v
+    Gemini Vision API
+        |
+        v
+    Textual Visual Description
+        |
+        v
+    Cloudflare BGE-M3 Embedding
+        |
+        v
+    Zilliz Cloud Vector Database
 """
 
 from __future__ import annotations
@@ -21,8 +32,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
-import mimetypes
-import os
 
 from pathlib import Path
 from typing import Optional
@@ -31,15 +40,26 @@ from urllib.parse import quote
 import httpx
 from PIL import Image
 
+from backend.utils.config import settings
+
 
 logger = logging.getLogger(__name__)
 
+
+# ---------------------------------------------------------
+# CUSTOM EXCEPTION
+# ---------------------------------------------------------
 
 class VisionServiceError(Exception):
     """Raised when Gemini image analysis fails."""
 
 
+# ---------------------------------------------------------
+# VISION SERVICE
+# ---------------------------------------------------------
+
 class VisionService:
+    """Analyze images using Google's Gemini API."""
 
     SUPPORTED_FORMATS = {
         ".jpg",
@@ -48,55 +68,90 @@ class VisionService:
         ".webp",
     }
 
-    MAX_IMAGE_SIZE = 10 * 1024 * 1024
+    MIME_TYPES = {
+        "JPEG": "image/jpeg",
+        "PNG": "image/png",
+        "WEBP": "image/webp",
+    }
 
-    DEFAULT_PROMPT = (
-        "Analyze this image carefully and accurately. "
-        "Identify visible objects, text, diagrams, tables, "
-        "charts, labels, relationships and important details. "
-        "For charts, explain axes, values, trends and legends "
-        "when readable. For tables, extract visible information "
-        "in a structured manner. Do not invent missing information. "
-        "Clearly mention anything that is unreadable."
-    )
+    DEFAULT_PROMPT = """
+Analyze this image carefully and accurately.
+
+Identify and describe:
+
+1. Main subject and purpose of the image.
+2. Visible objects, components and labels.
+3. Text appearing in the image.
+4. Diagrams, flowcharts and their relationships.
+5. Charts, axes, legends, values and trends.
+6. Tables, column headings, rows and important values.
+7. Equations, formulas and technical annotations.
+8. Connections between different visual elements.
+
+For charts:
+- Identify the chart type when possible.
+- Explain the axes and units.
+- Describe visible trends.
+- Include numerical values only when readable.
+
+For tables:
+- Preserve the original headings.
+- Extract readable rows and columns.
+- Do not invent missing cells.
+
+For diagrams:
+- Explain the components.
+- Describe their connections and direction of flow.
+- Preserve labels and technical terminology.
+
+IMPORTANT:
+- Do not invent missing information.
+- Do not guess unreadable values.
+- Clearly identify uncertain or unreadable content.
+- Preserve technical terms and numerical values.
+- Return a structured, detailed textual description.
+"""
 
     def __init__(
         self,
         api_url: Optional[str] = None,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
-        timeout: float = 120.0,
+        timeout: Optional[float] = None,
     ) -> None:
+        """Initialize Gemini Vision Service."""
 
         self.api_url = (
-            api_url
-            or os.getenv(
-                "VISION_API_URL",
-                "https://generativelanguage.googleapis.com/v1beta",
-            )
+            api_url or settings.VISION_API_URL
         ).strip().rstrip("/")
 
         self.api_key = (
-            api_key
-            or os.getenv("VISION_API_KEY", "")
+            api_key or settings.VISION_API_KEY
         ).strip()
 
         self.model = (
-            model
-            or os.getenv(
-                "VISION_MODEL",
-                "gemini-3.5-flash-lite",
-            )
+            model or settings.VISION_MODEL
         ).strip()
 
-        self.timeout = timeout
+        self.timeout = (
+            timeout
+            if timeout is not None
+            else settings.VISION_TIMEOUT
+        )
 
-    # ---------------------------------------------------------
+        self.max_image_size = (
+            settings.VISION_MAX_IMAGE_SIZE_MB
+            * 1024
+            * 1024
+        )
+
+    # =====================================================
     # CONFIGURATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     @property
     def is_configured(self) -> bool:
+        """Check whether Gemini configuration is available."""
 
         return bool(
             self.api_url
@@ -105,6 +160,7 @@ class VisionService:
         )
 
     def _get_endpoint(self) -> str:
+        """Build the Gemini generateContent endpoint."""
 
         base_url = self.api_url
 
@@ -116,7 +172,8 @@ class VisionService:
         if base_url.endswith("/v1beta/models"):
 
             return (
-                f"{base_url}/{quote(self.model, safe='')}"
+                f"{base_url}/"
+                f"{quote(self.model, safe='')}"
                 ":generateContent"
             )
 
@@ -124,25 +181,27 @@ class VisionService:
 
             return (
                 f"{base_url}/models/"
-                f"{quote(self.model, safe='')}:generateContent"
+                f"{quote(self.model, safe='')}"
+                ":generateContent"
             )
 
         if ":generateContent" in base_url:
             return base_url
 
         raise VisionServiceError(
-            "Invalid VISION_API_URL. Expected "
-            "https://generativelanguage.googleapis.com/v1beta"
+            "Invalid VISION_API_URL. Expected the Gemini "
+            "v1beta API base URL or a generateContent endpoint."
         )
 
-    # ---------------------------------------------------------
+    # =====================================================
     # IMAGE VALIDATION
-    # ---------------------------------------------------------
+    # =====================================================
 
     def _validate_image(
         self,
         image_path: str | Path,
     ) -> Path:
+        """Validate image path, extension, size and content."""
 
         path = Path(image_path)
 
@@ -168,9 +227,12 @@ class VisionService:
                 "Image file is empty."
             )
 
-        if size > self.MAX_IMAGE_SIZE:
+        if size > self.max_image_size:
+            limit_mb = settings.VISION_MAX_IMAGE_SIZE_MB
+
             raise VisionServiceError(
-                "Image exceeds the 10 MB size limit."
+                f"Image exceeds the configured "
+                f"{limit_mb} MB size limit."
             )
 
         try:
@@ -178,13 +240,13 @@ class VisionService:
 
                 image.verify()
 
-                if image.format not in {
-                    "JPEG",
-                    "PNG",
-                    "WEBP",
-                }:
+            # Reopen after verify() to inspect actual format.
+            with Image.open(path) as image:
+
+                if image.format not in self.MIME_TYPES:
                     raise VisionServiceError(
-                        f"Unsupported actual image format: {image.format}"
+                        f"Unsupported actual image format: "
+                        f"{image.format}"
                     )
 
         except VisionServiceError:
@@ -197,14 +259,15 @@ class VisionService:
 
         return path
 
-    # ---------------------------------------------------------
+    # =====================================================
     # IMAGE ENCODING
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
     def _encode_image(
         path: Path,
     ) -> tuple[str, str]:
+        """Encode an image as Base64 and determine its MIME type."""
 
         try:
             image_bytes = path.read_bytes()
@@ -214,16 +277,11 @@ class VisionService:
             ).decode("utf-8")
 
             with Image.open(path) as image:
-
                 image_format = image.format
 
-            mime_types = {
-                "JPEG": "image/jpeg",
-                "PNG": "image/png",
-                "WEBP": "image/webp",
-            }
-
-            mime_type = mime_types.get(image_format)
+            mime_type = VisionService.MIME_TYPES.get(
+                image_format
+            )
 
             if not mime_type:
                 raise VisionServiceError(
@@ -240,14 +298,15 @@ class VisionService:
                 f"Could not encode image: {exc}"
             ) from exc
 
-    # ---------------------------------------------------------
+    # =====================================================
     # RESPONSE PARSING
-    # ---------------------------------------------------------
+    # =====================================================
 
     @staticmethod
     def _parse_response(
         result: dict,
     ) -> str:
+        """Extract generated text from Gemini response."""
 
         if not isinstance(result, dict):
             raise VisionServiceError(
@@ -277,8 +336,10 @@ class VisionService:
         text_parts = [
             part["text"]
             for part in parts
-            if isinstance(part, dict)
-            and isinstance(part.get("text"), str)
+            if (
+                isinstance(part, dict)
+                and isinstance(part.get("text"), str)
+            )
         ]
 
         analysis = "\n".join(text_parts).strip()
@@ -290,9 +351,9 @@ class VisionService:
 
         return analysis
 
-    # ---------------------------------------------------------
+    # =====================================================
     # GEMINI IMAGE ANALYSIS
-    # ---------------------------------------------------------
+    # =====================================================
 
     async def analyze_image(
         self,
@@ -300,6 +361,15 @@ class VisionService:
         prompt: Optional[str] = None,
         detail: str = "high",
     ) -> str:
+        """
+        Analyze an image using Gemini.
+
+        Returns a textual description suitable for
+        downstream text embedding and retrieval.
+
+        The detail argument is retained for compatibility
+        with existing callers.
+        """
 
         if not self.is_configured:
             raise VisionServiceError(
@@ -357,9 +427,9 @@ class VisionService:
         endpoint = self._get_endpoint()
 
         try:
-            # IMPORTANT:
-            # Create and close the client inside this request.
-            # Never reuse it across different asyncio event loops.
+            # Create and close the client inside each request.
+            # This avoids reusing an async client across
+            # different asyncio event loops.
 
             timeout = httpx.Timeout(self.timeout)
 
@@ -378,14 +448,19 @@ class VisionService:
 
                 result = response.json()
 
-                analysis = self._parse_response(result)
+            analysis = self._parse_response(result)
 
-                logger.info(
-                    "Gemini image analysis completed: %s",
-                    path.name,
-                )
+            logger.info(
+                "Gemini image analysis completed: %s",
+                path.name,
+            )
 
-                return analysis
+            return analysis
+
+        except httpx.TimeoutException as exc:
+            raise VisionServiceError(
+                "Gemini image analysis request timed out."
+            ) from exc
 
         except httpx.HTTPStatusError as exc:
 
@@ -440,15 +515,16 @@ class VisionService:
                 f"Image analysis failed: {exc}"
             ) from exc
 
-    # ---------------------------------------------------------
+    # =====================================================
     # MULTIPLE IMAGE ANALYSIS
-    # ---------------------------------------------------------
+    # =====================================================
 
     async def analyze_multiple_images(
         self,
         image_paths: list[str | Path],
         prompt: Optional[str] = None,
     ) -> list[dict[str, str]]:
+        """Analyze multiple images sequentially."""
 
         results: list[dict[str, str]] = []
 
@@ -462,11 +538,13 @@ class VisionService:
                     prompt=prompt,
                 )
 
-                results.append({
-                    "image": str(path),
-                    "description": description,
-                    "status": "success",
-                })
+                results.append(
+                    {
+                        "image": str(path),
+                        "description": description,
+                        "status": "success",
+                    }
+                )
 
             except VisionServiceError as exc:
 
@@ -476,20 +554,23 @@ class VisionService:
                     exc,
                 )
 
-                results.append({
-                    "image": str(path),
-                    "description": "",
-                    "status": "failed",
-                    "error": str(exc),
-                })
+                results.append(
+                    {
+                        "image": str(path),
+                        "description": "",
+                        "status": "failed",
+                        "error": str(exc),
+                    }
+                )
 
         return results
 
-    # ---------------------------------------------------------
+    # =====================================================
     # HEALTH CHECK
-    # ---------------------------------------------------------
+    # =====================================================
 
     def health_check(self) -> dict:
+        """Return Gemini service configuration status."""
 
         return {
             "provider": "Google Gemini",
@@ -501,31 +582,36 @@ class VisionService:
                 else None
             ),
             "http_client_strategy": "per-request",
+            "max_image_size_mb": (
+                settings.VISION_MAX_IMAGE_SIZE_MB
+            ),
         }
 
-    # ---------------------------------------------------------
+    # =====================================================
     # LIFECYCLE COMPATIBILITY
-    # ---------------------------------------------------------
+    # =====================================================
 
     async def start(self) -> None:
-        """
-        No persistent HTTP client is needed.
-        Kept for compatibility with application startup.
-        """
+        """Initialize service lifecycle."""
+
         logger.info(
             "Gemini Vision Service initialized: %s",
             self.model,
         )
 
     async def close(self) -> None:
-        """
-        No persistent HTTP client exists to close.
-        Each request closes its own client.
-        """
+        """Close service lifecycle."""
+
+        # No persistent HTTP client exists.
+        # Each request closes its own client.
+
         logger.info(
             "Gemini Vision Service shutdown complete."
         )
 
 
-# Shared service instance.
+# ---------------------------------------------------------
+# SHARED SERVICE INSTANCE
+# ---------------------------------------------------------
+
 vision_service = VisionService()

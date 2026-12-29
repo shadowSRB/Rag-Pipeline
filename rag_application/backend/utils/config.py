@@ -5,10 +5,10 @@ Knowly - Application Configuration
 Centralized environment settings for the backend.
 
 AI Architecture:
-    - NVIDIA Nemotron VL 1B v2: Local multimodal embeddings.
-    - Google Gemini: Remote image understanding.
+    - Cloudflare Workers AI BGE-M3: Text embeddings.
+    - Google Gemini: Image and visual understanding.
     - Groq: Answer generation.
-    - Qdrant: Local vector database.
+    - Zilliz Cloud: Vector database.
 """
 
 import os
@@ -60,10 +60,6 @@ class Settings:
         DATA_DIR / "extracted_tables"
     )
 
-    QDRANT_STORAGE_DIR: Path = (
-        DATA_DIR / "qdrant_storage"
-    )
-
     # -----------------------------------------------------
     # UPLOAD CONFIGURATION
     # -----------------------------------------------------
@@ -84,6 +80,7 @@ class Settings:
         ".csv",
         ".txt",
         ".md",
+        ".markdown",
         ".jpg",
         ".jpeg",
         ".png",
@@ -95,7 +92,8 @@ class Settings:
     # -----------------------------------------------------
 
     GROQ_API_KEY: str = os.getenv(
-        "GROQ_API_KEY", ""
+        "GROQ_API_KEY",
+        "",
     )
 
     GROQ_MODEL: str = os.getenv(
@@ -108,25 +106,71 @@ class Settings:
     )
 
     # -----------------------------------------------------
-    # NVIDIA NEMOTRON - LOCAL EMBEDDINGS
+    # CLOUDFLARE WORKERS AI - TEXT EMBEDDINGS
     # -----------------------------------------------------
+
+    MULTIMODAL_PROVIDER: str = os.getenv(
+        "MULTIMODAL_PROVIDER",
+        "cloudflare",
+    ).lower()
+
+    MULTIMODAL_API_URL: str = os.getenv(
+        "MULTIMODAL_API_URL",
+        "",
+    ).strip()
+
+    MULTIMODAL_API_KEY: str = os.getenv(
+        "MULTIMODAL_API_KEY",
+        "",
+    ).strip()
 
     MULTIMODAL_MODEL: str = os.getenv(
         "MULTIMODAL_MODEL",
-        "nvidia/llama-nemotron-embed-vl-1b-v2",
+        "@cf/baai/bge-m3",
+    ).strip()
+
+    MULTIMODAL_EMBEDDING_DIMENSION: int = int(
+        os.getenv(
+            "MULTIMODAL_EMBEDDING_DIMENSION",
+            "1024",
+        )
     )
 
-    MULTIMODAL_DTYPE: str = os.getenv(
-        "MULTIMODAL_DTYPE",
-        "bfloat16",
-    ).lower()
+    # -----------------------------------------------------
+    # ZILLIZ CLOUD - VECTOR DATABASE
+    # -----------------------------------------------------
 
-    MULTIMODAL_DEVICE: str = os.getenv(
-        "MULTIMODAL_DEVICE",
-        "cpu",
-    ).lower()
+    ZILLIZ_URI: str = os.getenv(
+        "ZILLIZ_URI",
+        "",
+    ).strip()
 
-    MULTIMODAL_EMBEDDING_DIMENSION: int = 2048
+    ZILLIZ_USER: str = os.getenv(
+        "ZILLIZ_USER",
+        "",
+    ).strip()
+
+    ZILLIZ_PASSWORD: str = os.getenv(
+        "ZILLIZ_PASSWORD",
+        "",
+    )
+
+    ZILLIZ_TOKEN: str = os.getenv(
+        "ZILLIZ_TOKEN",
+        "",
+    ).strip()
+
+    ZILLIZ_COLLECTION: str = os.getenv(
+        "ZILLIZ_COLLECTION",
+        "knowly_documents",
+    ).strip()
+
+    ZILLIZ_VECTOR_DIMENSION: int = int(
+        os.getenv(
+            "ZILLIZ_VECTOR_DIMENSION",
+            "1024",
+        )
+    )
 
     # -----------------------------------------------------
     # GOOGLE GEMINI - VISION
@@ -205,7 +249,6 @@ class Settings:
             cls.UPLOAD_DIR,
             cls.EXTRACTED_IMAGES_DIR,
             cls.EXTRACTED_TABLES_DIR,
-            cls.QDRANT_STORAGE_DIR,
         ]
 
         for directory in directories:
@@ -222,15 +265,21 @@ class Settings:
     def validate(cls) -> None:
         """Validate application configuration."""
 
+        # Server validation
+
         if not 1 <= cls.PORT <= 65535:
             raise ValueError(
                 "PORT must be between 1 and 65535."
             )
 
+        # Upload validation
+
         if cls.MAX_UPLOAD_SIZE_MB <= 0:
             raise ValueError(
                 "MAX_UPLOAD_SIZE_MB must be positive."
             )
+
+        # Retrieval validation
 
         if cls.DEFAULT_TOP_K <= 0:
             raise ValueError(
@@ -241,6 +290,8 @@ class Settings:
             raise ValueError(
                 "MAX_TOP_K cannot be smaller than DEFAULT_TOP_K."
             )
+
+        # Chunking validation
 
         if cls.CHUNK_SIZE <= 0:
             raise ValueError(
@@ -257,21 +308,39 @@ class Settings:
                 "CHUNK_OVERLAP must be smaller than CHUNK_SIZE."
             )
 
-        if cls.MULTIMODAL_DEVICE not in {
-            "cpu",
-            "cuda",
-        }:
+        # Embedding provider validation
+
+        if cls.MULTIMODAL_PROVIDER != "cloudflare":
             raise ValueError(
-                "MULTIMODAL_DEVICE must be cpu or cuda."
+                "MULTIMODAL_PROVIDER must be cloudflare."
             )
 
-        if cls.MULTIMODAL_DTYPE not in {
-            "bfloat16",
-            "float32",
-        }:
+        if not cls.MULTIMODAL_MODEL:
             raise ValueError(
-                "MULTIMODAL_DTYPE must be bfloat16 or float32."
+                "MULTIMODAL_MODEL cannot be empty."
             )
+
+        if cls.MULTIMODAL_EMBEDDING_DIMENSION != 1024:
+            raise ValueError(
+                "BGE-M3 embedding dimension must be 1024."
+            )
+
+        # Zilliz validation
+
+        if not cls.ZILLIZ_COLLECTION:
+            raise ValueError(
+                "ZILLIZ_COLLECTION cannot be empty."
+            )
+
+        if cls.ZILLIZ_VECTOR_DIMENSION != (
+            cls.MULTIMODAL_EMBEDDING_DIMENSION
+        ):
+            raise ValueError(
+                "Zilliz vector dimension must match "
+                "the Cloudflare embedding dimension."
+            )
+
+        # Vision validation
 
         if cls.VISION_TIMEOUT <= 0:
             raise ValueError(
@@ -281,11 +350,6 @@ class Settings:
         if cls.VISION_MAX_IMAGE_SIZE_MB <= 0:
             raise ValueError(
                 "VISION_MAX_IMAGE_SIZE_MB must be positive."
-            )
-
-        if not cls.MULTIMODAL_MODEL:
-            raise ValueError(
-                "MULTIMODAL_MODEL cannot be empty."
             )
 
 

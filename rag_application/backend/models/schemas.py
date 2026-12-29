@@ -9,10 +9,12 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.utils.config import settings
 
-# --------------------------------------------------
+
+# =========================================================
 # BASE SCHEMA
-# --------------------------------------------------
+# =========================================================
 
 class BaseSchema(BaseModel):
     """Common configuration for API schemas."""
@@ -23,15 +25,16 @@ class BaseSchema(BaseModel):
     )
 
 
-# --------------------------------------------------
+# =========================================================
 # QUESTION AND ANSWER
-# --------------------------------------------------
+# =========================================================
 
 class ConversationMessage(BaseSchema):
     """One message in conversation history."""
 
     role: str = Field(
         ...,
+        min_length=1,
         description="Message role: user or assistant.",
     )
 
@@ -60,7 +63,7 @@ class AskRequest(BaseSchema):
     top_k: Optional[int] = Field(
         default=None,
         ge=1,
-        le=20,
+        le=settings.MAX_TOP_K,
         description="Number of relevant chunks to retrieve.",
     )
 
@@ -76,9 +79,20 @@ class SourceReference(BaseSchema):
     document_id: Optional[str] = None
     filename: Optional[str] = None
     page_number: Optional[int] = None
+    slide_number: Optional[int] = None
+    sheet_name: Optional[str] = None
     chunk_id: Optional[str] = None
+    content_type: Optional[str] = None
     text: Optional[str] = None
     score: Optional[float] = None
+
+
+class RetrievalInfo(BaseSchema):
+    """Retrieval statistics returned by the API."""
+
+    total_retrieved: int = 0
+    total_results: int = 0
+    collection: Optional[str] = None
 
 
 class AskResponse(BaseSchema):
@@ -90,15 +104,14 @@ class AskResponse(BaseSchema):
     sources: list[dict[str, Any]] = Field(default_factory=list)
     model: Optional[str] = None
     status: Optional[str] = None
-
-    retrieval: dict[str, Any] = Field(
-        default_factory=dict
+    retrieval: RetrievalInfo = Field(
+        default_factory=RetrievalInfo
     )
 
 
-# --------------------------------------------------
+# =========================================================
 # DOCUMENT UPLOAD
-# --------------------------------------------------
+# =========================================================
 
 class DocumentInfo(BaseSchema):
     """Information about an uploaded document."""
@@ -109,6 +122,11 @@ class DocumentInfo(BaseSchema):
     file_size: int = Field(ge=0)
     status: str
     indexing_status: str
+
+    indexed_chunks: int = Field(default=0, ge=0)
+    total_chunks: int = Field(default=0, ge=0)
+    total_pages: Optional[int] = None
+    error: Optional[str] = None
 
 
 class UploadResponse(BaseSchema):
@@ -121,10 +139,15 @@ class UploadResponse(BaseSchema):
         default_factory=dict
     )
 
+    document_id: Optional[str] = None
+    filename: Optional[str] = None
+    indexing_status: Optional[str] = None
+    indexed_chunks: Optional[int] = None
 
-# --------------------------------------------------
+
+# =========================================================
 # DOCUMENT LIST
-# --------------------------------------------------
+# =========================================================
 
 class DocumentListResponse(BaseSchema):
     """Response returned by the /documents endpoint."""
@@ -136,9 +159,9 @@ class DocumentListResponse(BaseSchema):
     )
 
 
-# --------------------------------------------------
+# =========================================================
 # DELETE DOCUMENT
-# --------------------------------------------------
+# =========================================================
 
 class DeleteDocumentResponse(BaseSchema):
     """Response returned after deleting a document."""
@@ -148,26 +171,39 @@ class DeleteDocumentResponse(BaseSchema):
     document_id: str
 
 
-# --------------------------------------------------
+# =========================================================
 # HEALTH CHECK
-# --------------------------------------------------
+# =========================================================
+
+class ServiceHealth(BaseSchema):
+    """Generic health information for an individual service."""
+
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    configured: Optional[bool] = None
+    connected: Optional[bool] = None
+    collection: Optional[Any] = None
+    collection_info: Optional[Any] = None
+    error: Optional[str] = None
+
 
 class HealthResponse(BaseSchema):
     """Application health information."""
 
     status: str
     application: str
-    vector_database: Optional[str] = None
-    multimodal_collection: Optional[Any] = None
-    embedding_service_configured: bool = False
-    vision_service_configured: bool = False
-    generation_service_configured: bool = False
+
+    vector_database: Optional[dict[str, Any]] = None
+    embedding_service: Optional[dict[str, Any]] = None
+    vision_service: Optional[dict[str, Any]] = None
+    generation_service: Optional[dict[str, Any]] = None
+
     error: Optional[str] = None
 
 
-# --------------------------------------------------
+# =========================================================
 # ROOT ENDPOINT
-# --------------------------------------------------
+# =========================================================
 
 class RootResponse(BaseSchema):
     """Welcome response from the root endpoint."""
@@ -177,3 +213,4 @@ class RootResponse(BaseSchema):
     message: str
     documentation: str
     health: str
+    architecture: Optional[dict[str, str]] = None
