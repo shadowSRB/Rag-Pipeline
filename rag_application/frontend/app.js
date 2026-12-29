@@ -5,7 +5,11 @@
  * Includes KaTeX mathematical expression rendering.
  */
 
-const API_BASE_URL = "https://knowly-backend-8vby.onrender.com/";
+// ==================================================
+// CONFIGURATION
+// ==================================================
+
+const API_BASE_URL = "https://knowly-backend-8vby.onrender.com";
 
 let selectedDocumentId = null;
 let uploadedDocuments = [];
@@ -48,11 +52,19 @@ async function initializeApp() {
 async function apiRequest(endpoint, options = {}) {
     let response;
 
+    const normalizedEndpoint = endpoint.startsWith("/")
+        ? endpoint
+        : `/${endpoint}`;
+
+    const requestURL = `${API_BASE_URL}${normalizedEndpoint}`;
+
     try {
-        response = await fetch(`${API_BASE_URL}${endpoint}`, options);
-    } catch {
+        response = await fetch(requestURL, options);
+    } catch (error) {
+        console.error("API connection error:", error);
+
         throw new Error(
-            "Cannot connect to backend. Check that FastAPI is running."
+            `Backend connection failed: ${error.message}. Check API URL, CORS and network connectivity.`
         );
     }
 
@@ -63,7 +75,11 @@ async function apiRequest(endpoint, options = {}) {
     try {
         data = responseText ? JSON.parse(responseText) : {};
     } catch {
-        throw new Error("Invalid server response.");
+        console.error("Invalid API response:", responseText);
+
+        throw new Error(
+            `Invalid server response. HTTP status: ${response.status}`
+        );
     }
 
     if (!response.ok) {
@@ -72,12 +88,16 @@ async function apiRequest(endpoint, options = {}) {
         const message = typeof detail === "string"
             ? detail
             : Array.isArray(detail)
-                ? detail.map(item => item.msg || JSON.stringify(item)).join(", ")
+                ? detail.map(item =>
+                    item.msg || JSON.stringify(item)
+                ).join(", ")
                 : detail
                     ? JSON.stringify(detail)
                     : "Request failed.";
 
-        throw new Error(message);
+        throw new Error(
+            `HTTP ${response.status}: ${message}`
+        );
     }
 
     return data;
@@ -89,32 +109,56 @@ async function apiRequest(endpoint, options = {}) {
 // ==================================================
 
 async function checkBackendConnection() {
-    const statusElement = document.getElementById("connectionStatus");
-    const indicator = document.querySelector(".connection-indicator");
+    const statusElement =
+        document.getElementById("connectionStatus");
+
+    const indicator =
+        document.querySelector(".connection-indicator");
 
     if (!statusElement || !indicator) return false;
+
+    statusElement.textContent = "Connecting...";
+    indicator.classList.remove("connected");
+    indicator.classList.add("disconnected");
 
     try {
         const result = await apiRequest("/health");
 
-        if (result.status === "healthy") {
-            statusElement.textContent = "Connected";
-            indicator.classList.add("connected");
-            indicator.classList.remove("disconnected");
-            return true;
+        const healthStatus = String(
+            result.status || ""
+        ).toLowerCase();
+
+        if (
+            healthStatus === "unhealthy" ||
+            healthStatus === "degraded" ||
+            healthStatus === "error"
+        ) {
+            statusElement.textContent = "Degraded";
+            indicator.classList.remove("connected");
+            indicator.classList.add("disconnected");
+
+            console.warn("Backend health:", result);
+
+            return false;
         }
 
-        statusElement.textContent = "Degraded";
-        indicator.classList.remove("connected");
-        indicator.classList.add("disconnected");
-        return false;
+        statusElement.textContent = "Connected";
+
+        indicator.classList.add("connected");
+        indicator.classList.remove("disconnected");
+
+        console.log("Knowly backend connected:", result);
+
+        return true;
 
     } catch (error) {
         statusElement.textContent = "Disconnected";
+
         indicator.classList.remove("connected");
         indicator.classList.add("disconnected");
 
         console.error("Backend connection:", error);
+
         return false;
     }
 }
@@ -147,7 +191,10 @@ async function handleUpload(event) {
     const file = fileInput?.files?.[0];
 
     if (!file) {
-        showUploadStatus("Please select a document first.", "error");
+        showUploadStatus(
+            "Please select a document first.",
+            "error"
+        );
         return;
     }
 
@@ -166,7 +213,7 @@ async function handleUpload(event) {
     setUploadLoading(true);
 
     showUploadStatus(
-        `Processing "${file.name}". Please wait...`,
+        `Knowly is processing "${file.name}". Please wait...`,
         "loading"
     );
 
@@ -244,6 +291,7 @@ function setUploadLoading(isLoading) {
     if (!button) return;
 
     button.disabled = isLoading;
+
     button.textContent = isLoading
         ? "Processing..."
         : "Upload Document";
@@ -256,6 +304,7 @@ function showUploadStatus(message, type) {
 
     element.textContent = message;
     element.className = `upload-status ${type}`;
+
     element.style.display = "block";
     element.style.visibility = "visible";
 
@@ -269,7 +318,8 @@ function showUploadStatus(message, type) {
 // ==================================================
 
 async function loadDocuments() {
-    const documentList = document.getElementById("documentList");
+    const documentList =
+        document.getElementById("documentList");
 
     if (!documentList) return;
 
@@ -301,6 +351,8 @@ async function loadDocuments() {
         renderDocuments();
 
     } catch (error) {
+        console.error("Loading documents failed:", error);
+
         documentList.innerHTML = `
             <p class="error-message">
                 ${escapeHTML(error.message)}
@@ -315,8 +367,11 @@ async function loadDocuments() {
 // ==================================================
 
 function renderDocuments() {
-    const documentList = document.getElementById("documentList");
-    const documentCount = document.getElementById("documentCount");
+    const documentList =
+        document.getElementById("documentList");
+
+    const documentCount =
+        document.getElementById("documentCount");
 
     if (!documentList) return;
 
@@ -339,12 +394,19 @@ function renderDocuments() {
                 No documents uploaded yet.
             </p>
         `;
+
         return;
     }
 
     documentList.innerHTML = documents.map(doc => {
-        const filename = escapeHTML(doc.filename || "Document");
-        const fileType = escapeHTML(doc.file_type || "Document");
+        const filename = escapeHTML(
+            doc.filename || "Document"
+        );
+
+        const fileType = escapeHTML(
+            doc.file_type || "Document"
+        );
+
         const status = escapeHTML(
             doc.indexing_status || "unknown"
         );
@@ -354,9 +416,11 @@ function renderDocuments() {
                 <div class="document-card processing-card">
                     <div class="document-info">
                         <strong>${filename}</strong>
+
                         <small>
                             ${fileType} · ${formatFileSize(doc.file_size)}
                         </small>
+
                         <div class="processing-status">
                             <span class="processing-spinner"></span>
                             Processing document...
@@ -367,7 +431,9 @@ function renderDocuments() {
         }
 
         const id = escapeHTML(doc.document_id);
-        const selected = doc.document_id === selectedDocumentId;
+
+        const selected =
+            doc.document_id === selectedDocumentId;
 
         return `
             <div class="document-card ${selected ? "selected" : ""}">
@@ -418,7 +484,8 @@ async function handleDocumentActions(event) {
     );
 
     if (selectButton) {
-        selectedDocumentId = selectButton.dataset.documentId;
+        selectedDocumentId =
+            selectButton.dataset.documentId;
 
         renderDocuments();
 
@@ -465,6 +532,8 @@ async function handleDocumentActions(event) {
         );
 
     } catch (error) {
+        console.error("Document deletion failed:", error);
+
         alert(`Deletion failed: ${error.message}`);
 
         deleteButton.disabled = false;
@@ -480,8 +549,11 @@ async function handleDocumentActions(event) {
 async function handleQuestion(event) {
     event.preventDefault();
 
-    const input = document.getElementById("questionInput");
-    const button = document.getElementById("askButton");
+    const input =
+        document.getElementById("questionInput");
+
+    const button =
+        document.getElementById("askButton");
 
     const question = input?.value.trim();
 
@@ -492,6 +564,7 @@ async function handleQuestion(event) {
             "Please select a document from the sidebar before asking a question.",
             "assistant error"
         );
+
         return;
     }
 
@@ -504,10 +577,12 @@ async function handleQuestion(event) {
             "The selected document is unavailable. Please select it again.",
             "assistant error"
         );
+
         return;
     }
 
     addChatMessage(question, "user");
+
     input.value = "";
 
     if (button) {
@@ -529,9 +604,11 @@ async function handleQuestion(event) {
 
         const result = await apiRequest("/ask", {
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify(body)
         });
 
@@ -539,9 +616,14 @@ async function handleQuestion(event) {
 
         addAnswerMessage(result);
 
-        console.log("Knowly retrieval details:", result.retrieval);
+        console.log(
+            "Knowly retrieval details:",
+            result.retrieval
+        );
 
     } catch (error) {
+        console.error("Question answering failed:", error);
+
         loadingMessage?.remove();
 
         addChatMessage(
@@ -563,14 +645,17 @@ async function handleQuestion(event) {
 // ==================================================
 
 function addChatMessage(message, sender) {
-    const container = document.getElementById("chatContainer");
+    const container =
+        document.getElementById("chatContainer");
 
     if (!container) return null;
 
     const element = document.createElement("div");
+
     element.className = `chat-message ${sender}`;
 
     const content = document.createElement("div");
+
     content.className = "message-content";
     content.textContent = message;
 
@@ -588,14 +673,17 @@ function addChatMessage(message, sender) {
 // ==================================================
 
 function addAnswerMessage(result) {
-    const container = document.getElementById("chatContainer");
+    const container =
+        document.getElementById("chatContainer");
 
     if (!container) return;
 
     const message = document.createElement("div");
+
     message.className = "chat-message assistant";
 
     const answer = document.createElement("div");
+
     answer.className = "message-content markdown-content";
 
     answer.innerHTML = renderMarkdown(
@@ -610,19 +698,25 @@ function addAnswerMessage(result) {
     const sources = result.sources || [];
 
     if (sources.length) {
-        const sourceContainer = document.createElement("div");
+        const sourceContainer =
+            document.createElement("div");
+
         sourceContainer.className = "source-container";
 
         const heading = document.createElement("strong");
+
         heading.textContent = "Sources";
 
         sourceContainer.appendChild(heading);
 
         sources.forEach((source, index) => {
             const item = document.createElement("div");
+
             item.className = "source-item";
 
-            const filename = source.filename || "Document";
+            const filename =
+                source.filename || "Document";
+
             const page = source.page_number;
 
             item.textContent =
@@ -638,6 +732,7 @@ function addAnswerMessage(result) {
     }
 
     container.appendChild(message);
+
     scrollChatToBottom();
 }
 
@@ -651,6 +746,7 @@ function renderMath(element) {
         console.error(
             "KaTeX Auto-render is unavailable. Check the KaTeX scripts in index.html."
         );
+
         return;
     }
 
@@ -660,9 +756,11 @@ function renderMath(element) {
             { left: "\\[", right: "\\]", display: true },
             { left: "\\(", right: "\\)", display: false }
         ],
+
         throwOnError: false,
         strict: "ignore",
         trust: false,
+
         ignoredTags: [
             "script",
             "noscript",
@@ -758,6 +856,7 @@ function renderMarkdown(markdown) {
         html += "</tbody></table></div>";
 
         output.push(html);
+
         tableRows = [];
     }
 
@@ -805,13 +904,16 @@ function renderMarkdown(markdown) {
             flushParagraph();
             flushList();
             flushTable();
+
             continue;
         }
 
         if (isTableRow(line)) {
             flushParagraph();
             flushList();
+
             tableRows.push(parseTableRow(line));
+
             continue;
         }
 
@@ -835,11 +937,14 @@ function renderMarkdown(markdown) {
         if (/^([-*_]\s*){3,}$/.test(line)) {
             flushParagraph();
             flushList();
+
             output.push("<hr>");
+
             continue;
         }
 
         const unordered = line.match(/^[-*•]\s+(.+)$/);
+
         const ordered = line.match(/^\d+[.)]\s+(.+)$/);
 
         if (unordered || ordered) {
@@ -852,12 +957,14 @@ function renderMarkdown(markdown) {
             }
 
             listType = type;
+
             listItems.push((unordered || ordered)[1]);
 
             continue;
         }
 
         flushList();
+
         paragraph.push(line);
     }
 
@@ -910,12 +1017,16 @@ function handleSuggestionClick(event) {
 
     if (!button) return;
 
-    const input = document.getElementById("questionInput");
-    const form = document.getElementById("questionForm");
+    const input =
+        document.getElementById("questionInput");
+
+    const form =
+        document.getElementById("questionForm");
 
     if (!input || !form) return;
 
     input.value = button.dataset.question || "";
+
     form.requestSubmit();
 }
 
@@ -938,6 +1049,7 @@ function formatFileSize(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, character => ({
         "&": "&amp;",
@@ -948,8 +1060,10 @@ function escapeHTML(value) {
     })[character]);
 }
 
+
 function scrollChatToBottom() {
-    const container = document.getElementById("chatContainer");
+    const container =
+        document.getElementById("chatContainer");
 
     if (container) {
         container.scrollTop = container.scrollHeight;
