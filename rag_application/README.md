@@ -22,8 +22,8 @@ It extracts, processes, indexes, and retrieves information from documents to gen
 |---|---|
 | Backend | Python, FastAPI |
 | Frontend | HTML, CSS, JavaScript |
-| Embedding Model | NVIDIA Llama Nemotron Embed VL 1B v2 |
-| Vector Database | Qdrant |
+| Embedding Model | @cf/baai/bge-m3 |
+| Vector Database | Zilliz |
 | AI Generation | Groq |
 | Image Understanding | Google Gemini |
 | Server | Uvicorn |
