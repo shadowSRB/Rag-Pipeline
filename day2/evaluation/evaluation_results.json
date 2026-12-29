@@ -1,0 +1,74 @@
+{
+    "top_k": 5,
+    "total_questions": 4,
+    "average_precision_at_k": 0.15000000000000002,
+    "average_recall_at_k": 0.5,
+    "average_mrr": 0.5,
+    "individual_results": [
+        {
+            "question": "What is He initialization?",
+            "retrieved_ids": [
+                "CHUNK_0028",
+                "CHUNK_0026",
+                "CHUNK_0029",
+                "CHUNK_0025",
+                "CHUNK_0027"
+            ],
+            "relevant_ids": [
+                "CHUNK_0028"
+            ],
+            "precision_at_k": 0.2,
+            "recall_at_k": 1.0,
+            "mrr": 1.0
+        },
+        {
+            "question": "Explain Adam optimizer.",
+            "retrieved_ids": [
+                "CHUNK_0012",
+                "CHUNK_0011",
+                "CHUNK_0025",
+                "CHUNK_0013",
+                "CHUNK_0027"
+            ],
+            "relevant_ids": [
+                "CHUNK_0013",
+                "CHUNK_0012"
+            ],
+            "precision_at_k": 0.4,
+            "recall_at_k": 1.0,
+            "mrr": 1.0
+        },
+        {
+            "question": "What is gradient descent?",
+            "retrieved_ids": [
+                "CHUNK_0014",
+                "CHUNK_0016",
+                "CHUNK_0015",
+                "CHUNK_0010",
+                "CHUNK_0011"
+            ],
+            "relevant_ids": [
+                "CHUNK_0025"
+            ],
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "mrr": 0.0
+        },
+        {
+            "question": "What is vanishing gradient?",
+            "retrieved_ids": [
+                "CHUNK_0020",
+                "CHUNK_0019",
+                "CHUNK_0023",
+                "CHUNK_0022",
+                "CHUNK_0014"
+            ],
+            "relevant_ids": [
+                "CHUNK_0029"
+            ],
+            "precision_at_k": 0.0,
+            "recall_at_k": 0.0,
+            "mrr": 0.0
+        }
+    ]
+}

@@ -1,0 +1,19 @@
+
+[
+  {
+    "question": "What is He initialization?",
+    "relevant_chunk_ids": ["CHUNK_0028"]
+  },
+  {
+    "question": "Explain Adam optimizer.",
+    "relevant_chunk_ids": ["CHUNK_0012", "CHUNK_0013"]
+  },
+  {
+    "question": "What is gradient descent?",
+    "relevant_chunk_ids": ["CHUNK_0025"]
+  },
+  {
+    "question": "What is vanishing gradient?",
+    "relevant_chunk_ids": ["CHUNK_0029"]
+  }
+]

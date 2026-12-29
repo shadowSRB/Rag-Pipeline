@@ -1,0 +1,189 @@
+[
+    {
+        "image_id": "IMAGE_0001",
+        "filename": "page_2_image_1.jpeg",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_2_image_1.jpeg",
+        "page": 2,
+        "extension": "jpeg",
+        "width": 1536,
+        "height": 1024,
+        "sha256": "bae8fc981ce6be88db67d3f1074dc9f348fb8c591d3879ed8b91af2df13de8ee",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0002",
+        "filename": "page_4_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_4_image_1.png",
+        "page": 4,
+        "extension": "png",
+        "width": 356,
+        "height": 135,
+        "sha256": "a452c01ab5341f8dfd730a5687f98af5c40133331b25382a7f2b816e3198ef31",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0003",
+        "filename": "page_4_image_2.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_4_image_2.png",
+        "page": 4,
+        "extension": "png",
+        "width": 411,
+        "height": 177,
+        "sha256": "a251ff5366770d3d1c074ff50d3bbfcd8efba85cfb46b9032b45de627c9f3841",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0004",
+        "filename": "page_5_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_5_image_1.png",
+        "page": 5,
+        "extension": "png",
+        "width": 571,
+        "height": 393,
+        "sha256": "67a36da50f50e3222ff9618c81614d423dc283805a91abe8785d7176f92841c8",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0005",
+        "filename": "page_6_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_6_image_1.png",
+        "page": 6,
+        "extension": "png",
+        "width": 595,
+        "height": 425,
+        "sha256": "66adb73424556fd3580a27707133f89555500e2647f7fcb6c360871361138399",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0006",
+        "filename": "page_7_image_1.jpeg",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_7_image_1.jpeg",
+        "page": 7,
+        "extension": "jpeg",
+        "width": 1536,
+        "height": 1024,
+        "sha256": "03e2704a898d0b75f3b41e30ba1f944aebcfd07f0aae56733fa87bc86e32f97b",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0007",
+        "filename": "page_7_image_2.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_7_image_2.png",
+        "page": 7,
+        "extension": "png",
+        "width": 388,
+        "height": 85,
+        "sha256": "3b5c8efc6f5dfe3c8887dc4050920cf040f56abcf1e2b9070fbd3252fffe3a0d",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0008",
+        "filename": "page_8_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_8_image_1.png",
+        "page": 8,
+        "extension": "png",
+        "width": 585,
+        "height": 365,
+        "sha256": "3754c67a4e58b15dcf1ebb5344e92575c2f35588a69f4f8cfedce13376b44d3c",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0009",
+        "filename": "page_9_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_9_image_1.png",
+        "page": 9,
+        "extension": "png",
+        "width": 652,
+        "height": 485,
+        "sha256": "ccaab181bdc4cb52fc208cf6e6de70c1f83c5745c69c47b08c866aba36e1087e",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0010",
+        "filename": "page_10_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_10_image_1.png",
+        "page": 10,
+        "extension": "png",
+        "width": 648,
+        "height": 331,
+        "sha256": "73f46538a81c844d6d04a7a00ea06f6a9a63c8b850ba600f9b1192424940cbad",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0011",
+        "filename": "page_11_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_11_image_1.png",
+        "page": 11,
+        "extension": "png",
+        "width": 339,
+        "height": 93,
+        "sha256": "59b0bf68ff94610189423666098c12943ea11b29fed7e83b27faec8fab3e8a9b",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0012",
+        "filename": "page_11_image_2.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_11_image_2.png",
+        "page": 11,
+        "extension": "png",
+        "width": 282,
+        "height": 103,
+        "sha256": "4fb04b4ae12501c87a83d2f499545359e7a094f3a76c2e562c2903e1b1138022",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0013",
+        "filename": "page_12_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_12_image_1.png",
+        "page": 12,
+        "extension": "png",
+        "width": 295,
+        "height": 73,
+        "sha256": "4bb1d8231173a807284b831abf1e3fc1771e6f03a5e8244eeeffdc72ba5caacf",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0014",
+        "filename": "page_13_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_13_image_1.png",
+        "page": 13,
+        "extension": "png",
+        "width": 312,
+        "height": 98,
+        "sha256": "bfef2b357a53244c5f8dd5eeac8f302e959e9a29cb49058047446e9aee5becdb",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0015",
+        "filename": "page_13_image_2.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_13_image_2.png",
+        "page": 13,
+        "extension": "png",
+        "width": 338,
+        "height": 85,
+        "sha256": "d0e6d9b8abd449a46a7b2d67bda1225d6600c63fc2db6d4c5b5b0d06136eb483",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0016",
+        "filename": "page_14_image_1.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_14_image_1.png",
+        "page": 14,
+        "extension": "png",
+        "width": 418,
+        "height": 109,
+        "sha256": "3284f944c77daaab1724b34c58ba9ed861957a7a7193262cd27dc9b9b5dad05d",
+        "source": "Deep_Learning_Notes.pdf"
+    },
+    {
+        "image_id": "IMAGE_0017",
+        "filename": "page_14_image_2.png",
+        "image_path": "D:\\Python\\RAG-Pipeline\\day2\\multimodal\\extracted_images\\page_14_image_2.png",
+        "page": 14,
+        "extension": "png",
+        "width": 340,
+        "height": 111,
+        "sha256": "18652ccd2e9bd01bf61397bd842051427d6a232aa961ce0c1ad83af98935a220",
+        "source": "Deep_Learning_Notes.pdf"
+    }
+]
